@@ -16,11 +16,16 @@ import {
   fetchLatestRelease,
   getApkVersion,
   getApkVersionCode,
+  getAutoDownload,
+  getAutoInstall,
   getCurrentAppVersion,
   getCurrentAppVersionCode,
   getLastUpdateCode,
   installApk,
+  isOnWifi,
   markUpdateInstalled,
+  saveAutoDownload,
+  saveAutoInstall,
 } from '../services/appUpdate';
 import {
   AppRelease,
@@ -47,6 +52,14 @@ export interface AppUpdateContextValue {
   availableVersion: string | null;
   /** Last time a check finished successfully or not. */
   lastCheckedAt: number | null;
+  /** "Wi-Fi only" preference: auto-download only on Wi-Fi. */
+  autoDownload: boolean;
+  setAutoDownload: (enabled: boolean) => void;
+  /** "Background install": hand the APK to the installer after download. */
+  autoInstall: boolean;
+  setAutoInstall: (enabled: boolean) => void;
+  /** Seconds left for the active download, when it can be estimated. */
+  etaSeconds: number | null;
   /** User-initiated check, e.g. from the "App Update" settings section. */
   checkNow: () => void;
 }
@@ -80,6 +93,9 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
   const [status, setStatus] = useState<AppUpdateStatus>('idle');
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
+  const [autoDownload, setAutoDownloadState] = useState(true);
+  const [autoInstall, setAutoInstallState] = useState(true);
+  const [etaSeconds, setEtaSeconds] = useState<number | null>(null);
 
   const lastCheckRef = useRef(0);
   const downloadedPathRef = useRef<string | null>(null);
@@ -87,6 +103,8 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
   const apkCodeRef = useRef<number | null>(null);
   const releaseRef = useRef<AppRelease | null>(null);
   const phaseRef = useRef<AppUpdatePhase>('downloading');
+  const autoInstallRef = useRef(true);
+  const downloadStartedRef = useRef(0);
 
   useEffect(() => {
     releaseRef.current = release;
@@ -95,6 +113,35 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
+
+  useEffect(() => {
+    getAutoDownload().then(setAutoDownloadState);
+    getAutoInstall().then(enabled => {
+      autoInstallRef.current = enabled;
+      setAutoInstallState(enabled);
+    });
+  }, []);
+
+  /** Opens the system installer for an already downloaded APK. */
+  const launchInstaller = useCallback(async (path: string) => {
+    setPhase('installing');
+    setError(null);
+
+    try {
+      await installApk(path);
+      if (apkCodeRef.current !== null) {
+        await markUpdateInstalled(apkCodeRef.current);
+      }
+      // The system installer takes over; if the user backs out, allow retrying.
+      setTimeout(() => {
+        setPhase(current => (current === 'installing' ? 'ready' : current));
+      }, 5000);
+    } catch (installError) {
+      setError(describeError(installError));
+      setPhase('error');
+      setStatus('error');
+    }
+  }, []);
 
   /** Downloads the APK, verifies its real version, and only then shows the gate. */
   const prepareUpdate = useCallback(
@@ -112,12 +159,30 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
 
       setError(null);
       setProgress(0);
+      setEtaSeconds(null);
       setPhase('downloading');
       setStatus('available');
       setAvailableVersion(target.version);
+      // Show the gate (with the progress bar) while the APK downloads.
+      setRelease(target);
+
+      downloadStartedRef.current = Date.now();
+      const totalBytes = target.apk.size;
+
+      const handleProgress = (value: number) => {
+        setProgress(value);
+
+        // Estimate the remaining time from the average speed so far.
+        const elapsed = (Date.now() - downloadStartedRef.current) / 1000;
+        const downloaded = totalBytes * (value / 100);
+        if (elapsed > 1 && downloaded > 0) {
+          const speed = downloaded / elapsed;
+          setEtaSeconds((totalBytes - downloaded) / speed);
+        }
+      };
 
       try {
-        const path = await downloadReleaseApk(target.apk, setProgress);
+        const path = await downloadReleaseApk(target.apk, handleProgress);
         const [apkVersion, apkCode, installedCode, lastCode] = await Promise.all([
           getApkVersion(path),
           getApkVersionCode(path),
@@ -142,6 +207,7 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
 
         if (!versionIsNewer && !codeIsNewer) {
           await deleteDownloadedApk(path);
+          setRelease(null);
           setAvailableVersion(null);
           setStatus('up-to-date');
           return;
@@ -152,16 +218,23 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
         setRelease({ ...target, version: effectiveVersion });
         setAvailableVersion(effectiveVersion);
         setProgress(100);
+        setEtaSeconds(null);
         setPhase('ready');
         setStatus('available');
+
+        // "Background install": hand straight over to the system installer.
+        if (autoInstallRef.current) {
+          await launchInstaller(path);
+        }
       } catch (downloadError) {
         setError(describeError(downloadError));
+        setEtaSeconds(null);
         setPhase('error');
         setRelease(target);
         setStatus('error');
       }
     },
-    [],
+    [launchInstaller],
   );
 
   const checkForUpdate = useCallback(
@@ -203,6 +276,30 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
         if (!isNewerVersion(latest.version, installedVersion)) {
           setAvailableVersion(null);
           setStatus('up-to-date');
+          return;
+        }
+
+        // A release without an APK has nothing to download; show the in-app
+        // "no direct download" notice immediately.
+        if (!latest.apk) {
+          await prepareUpdate(latest, installedVersion);
+          return;
+        }
+
+        const wantsAutoDownload = await getAutoDownload();
+        setAutoDownloadState(wantsAutoDownload);
+
+        // Auto-downloading respects the Wi-Fi preference. Otherwise the gate
+        // still opens, but the download waits for the user's tap.
+        const onWifi = await isOnWifi();
+        if (!wantsAutoDownload || !onWifi) {
+          activeReleaseRef.current = latest;
+          setError(null);
+          setProgress(0);
+          setRelease(latest);
+          setAvailableVersion(latest.version);
+          setPhase('available');
+          setStatus('available');
           return;
         }
 
@@ -248,24 +345,8 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
       return;
     }
 
-    setPhase('installing');
-    setError(null);
-
-    try {
-      await installApk(downloadedPathRef.current);
-      if (apkCodeRef.current !== null) {
-        await markUpdateInstalled(apkCodeRef.current);
-      }
-      // The system installer takes over; if the user backs out, allow retrying.
-      setTimeout(() => {
-        setPhase(current => (current === 'installing' ? 'ready' : current));
-      }, 5000);
-    } catch (installError) {
-      setError(describeError(installError));
-      setPhase('error');
-      setStatus('error');
-    }
-  }, [prepareUpdate]);
+    await launchInstaller(downloadedPathRef.current);
+  }, [prepareUpdate, launchInstaller]);
 
   const handleRetry = useCallback(() => {
     const target = activeReleaseRef.current ?? releaseRef.current;
@@ -274,6 +355,50 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
       prepareUpdate(target, installedVersion),
     );
   }, [prepareUpdate]);
+
+  const handleAutoDownloadChange = useCallback(
+    (enabled: boolean) => {
+      setAutoDownloadState(enabled);
+      saveAutoDownload(enabled);
+
+      // Turning the preference back on while staring at a pending update
+      // should start the download right away, but only on Wi-Fi.
+      const target = activeReleaseRef.current ?? releaseRef.current;
+      if (
+        !enabled ||
+        !target?.apk ||
+        phaseRef.current !== 'available'
+      ) {
+        return;
+      }
+
+      isOnWifi().then(onWifi => {
+        if (!onWifi) return;
+        getCurrentAppVersion().then(installedVersion =>
+          prepareUpdate(target, installedVersion),
+        );
+      });
+    },
+    [prepareUpdate],
+  );
+
+  const handleAutoInstallChange = useCallback(
+    (enabled: boolean) => {
+      setAutoInstallState(enabled);
+      autoInstallRef.current = enabled;
+      saveAutoInstall(enabled);
+
+      // A downloaded APK that is already waiting should install right away.
+      if (
+        enabled &&
+        downloadedPathRef.current &&
+        phaseRef.current === 'ready'
+      ) {
+        launchInstaller(downloadedPathRef.current);
+      }
+    },
+    [launchInstaller],
+  );
 
   const handleRecheck = useCallback(() => {
     checkRef.current(true, true);
@@ -295,9 +420,25 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
       status,
       availableVersion,
       lastCheckedAt,
+      autoDownload,
+      setAutoDownload: handleAutoDownloadChange,
+      autoInstall,
+      setAutoInstall: handleAutoInstallChange,
+      etaSeconds,
       checkNow,
     }),
-    [currentVersion, status, availableVersion, lastCheckedAt, checkNow],
+    [
+      currentVersion,
+      status,
+      availableVersion,
+      lastCheckedAt,
+      autoDownload,
+      handleAutoDownloadChange,
+      autoInstall,
+      handleAutoInstallChange,
+      etaSeconds,
+      checkNow,
+    ],
   );
 
   return (
@@ -306,17 +447,21 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
       {release && (
         <Modal
           visible
+          transparent
           animationType="fade"
-          presentationStyle="overFullScreen"
           statusBarTranslucent
           onRequestClose={() => undefined}
         >
           <AppUpdateScreen
             release={release}
-            currentVersion={currentVersion}
             phase={phase}
             progress={progress}
+            etaSeconds={etaSeconds}
             error={error}
+            autoDownload={autoDownload}
+            onAutoDownloadChange={handleAutoDownloadChange}
+            autoInstall={autoInstall}
+            onAutoInstallChange={handleAutoInstallChange}
             onInstall={handleInstall}
             onRetry={handleRetry}
             onRecheck={handleRecheck}

@@ -78,6 +78,52 @@ export function resolveUpdateVersion(
   return normalizeTagName(tagVersion);
 }
 
+const DEFAULT_HIGHLIGHT = 'Bug fixes and performance improvements.';
+
+/**
+ * Turns a GitHub release body into short, readable "What's new" lines for the
+ * update screen. Markdown bullets, headings, links and the auto-generated
+ * changelog footer are stripped so the screen stays clean.
+ */
+export function extractHighlights(notes: string, limit: number = 4): string[] {
+  const lines = notes
+    .split(/\r?\n/)
+    .map(line =>
+      line
+        // Keep link text, drop the URL: "[Details](https://…)" -> "Details".
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/^[\s#>*\u2022\-–—]+/, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .filter(line => line.length > 0)
+    .filter(line => !/^full changelog/i.test(line))
+    .filter(line => !/^https?:\/\//i.test(line))
+    .filter(line => !/^what['\u2019]?s (changed|new)$/i.test(line))
+    // Drop the auto-generated release body from the CI workflow: it describes
+    // the build, not user-facing changes.
+    .filter(line => !/standalone release apk/i.test(line))
+    .filter(line => !/built from [0-9a-f]{7,}/i.test(line))
+    .filter(line => !/no github visit needed/i.test(line));
+
+  if (lines.length === 0) return [DEFAULT_HIGHLIGHT];
+  return lines.slice(0, Math.max(1, limit));
+}
+
+/** Human-readable APK size for the version pill, e.g. "48.9 MB". */
+export function formatApkSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  const megabytes = bytes / (1024 * 1024);
+  return `${megabytes.toFixed(megabytes >= 100 ? 0 : 1)} MB`;
+}
+
+/** Short time-left label for the download progress row, e.g. "~4s left". */
+export function formatEta(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  if (seconds < 60) return `~${Math.max(1, Math.round(seconds))}s left`;
+  return `~${Math.ceil(seconds / 60)}m left`;
+}
+
 const escapeRegExp = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

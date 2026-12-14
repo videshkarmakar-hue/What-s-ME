@@ -3,6 +3,9 @@ package com.videshkarmakar.whatsapp;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 
@@ -89,6 +92,29 @@ public class AppUpdateModule extends ReactContextBaseJavaModule {
             promise.resolve(info.versionName);
         } catch (Exception error) {
             promise.reject("VERSION_ERROR", error.getMessage(), error);
+        }
+    }
+
+    @ReactMethod
+    public void isOnWifi(Promise promise) {
+        try {
+            Context context = getReactApplicationContext();
+            ConnectivityManager manager = (ConnectivityManager) context.getSystemService(
+                    Context.CONNECTIVITY_SERVICE);
+            if (manager == null) {
+                promise.resolve(true);
+                return;
+            }
+            Network network = manager.getActiveNetwork();
+            NetworkCapabilities capabilities = network == null
+                    ? null
+                    : manager.getNetworkCapabilities(network);
+            boolean wifi = capabilities != null
+                    && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+            promise.resolve(wifi);
+        } catch (Exception error) {
+            // Never block an update because the radio state is unreadable.
+            promise.resolve(true);
         }
     }
 

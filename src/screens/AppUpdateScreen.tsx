@@ -1,19 +1,22 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import LinearGradient from 'react-native-linear-gradient';
 import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { AppRelease } from '../utils/appUpdate';
+import { AppRelease, formatApkSize, formatEta } from '../utils/appUpdate';
 import { useTheme } from '../context/ThemeContext';
 
 export type AppUpdatePhase =
+  | 'available'
   | 'downloading'
   | 'ready'
   | 'installing'
@@ -22,26 +25,37 @@ export type AppUpdatePhase =
 
 interface AppUpdateScreenProps {
   release: AppRelease;
-  currentVersion?: string;
   phase: AppUpdatePhase;
   progress: number;
+  etaSeconds: number | null;
   error: string | null;
+  autoDownload: boolean;
+  onAutoDownloadChange: (enabled: boolean) => void;
+  autoInstall: boolean;
+  onAutoInstallChange: (enabled: boolean) => void;
   onInstall: () => void;
   onRetry: () => void;
   onRecheck: () => void;
 }
 
 /**
- * Mandatory, non-dismissible App Update screen. It never opens GitHub:
- * an APK asset is downloaded and installed in-app, and a release without an
- * APK asset shows an in-app message instead.
+ * Mandatory, non-dismissible App Update popup.
+ *
+ * It is a centred card over a dimmed app (the React Native modal underneath is
+ * transparent). There is no close control and the back gesture/button is
+ * consumed, so the only way out is installing the update. It never opens
+ * GitHub: a release without an APK shows an in-app message instead.
  */
 const AppUpdateScreen: React.FC<AppUpdateScreenProps> = ({
   release,
-  currentVersion,
   phase,
   progress,
+  etaSeconds,
   error,
+  autoDownload,
+  onAutoDownloadChange,
+  autoInstall,
+  onAutoInstallChange,
   onInstall,
   onRetry,
   onRecheck,
@@ -57,394 +71,542 @@ const AppUpdateScreen: React.FC<AppUpdateScreenProps> = ({
     return () => subscription.remove();
   }, []);
 
+  const isAvailable = phase === 'available';
   const isDownloading = phase === 'downloading';
   const isInstalling = phase === 'installing';
   const isError = phase === 'error';
   const hasNoApk = phase === 'no-apk' || !release.apk;
   const isBusy = isDownloading || isInstalling;
+  const showProgress = !hasNoApk && !isError;
 
-  const busyText = isInstalling
-    ? 'Installing update…'
-    : `Downloading update… ${progress}%`;
+  const clampedProgress = Math.min(100, Math.max(0, progress));
+  const totalBytes = release.apk?.size ?? 0;
+  const totalLabel = formatApkSize(totalBytes);
+  const downloadedLabel = formatApkSize(
+    (totalBytes * clampedProgress) / 100,
+  );
 
-  const subtitle = useMemo(() => {
-    if (hasNoApk) {
-      return 'A direct download isn’t available for this release yet.';
-    }
-    if (isError) {
-      return 'The update didn’t finish downloading. Retry to continue.';
-    }
-    if (isInstalling) {
-      return 'Finish the installation in the system dialog to continue.';
-    }
-    if (isDownloading) {
-      return 'Downloading the latest version. This update is required.';
-    }
-    return 'The new version is ready to install.';
-  }, [hasNoApk, isError, isInstalling, isDownloading]);
+  const progressNote = isInstalling
+    ? 'Installing…'
+    : clampedProgress >= 100
+    ? 'Downloaded'
+    : isDownloading
+    ? 'Downloading…'
+    : 'Ready to download';
+
+  const etaLabel =
+    isDownloading && etaSeconds ? formatEta(etaSeconds) : progressNote;
+
+  const primaryLabel = hasNoApk
+    ? 'Check again'
+    : isError
+    ? 'Retry download'
+    : isBusy
+    ? isInstalling
+      ? 'Installing…'
+      : `Downloading… ${clampedProgress}%`
+    : isAvailable
+    ? 'Update Now!'
+    : 'Install update';
+
+  const primaryIcon = hasNoApk || isError ? 'refresh' : 'download';
+  const handlePrimary = hasNoApk
+    ? onRecheck
+    : isError
+    ? onRetry
+    : onInstall;
 
   return (
-    <SafeAreaView
-      style={[styles.overlay, { backgroundColor: theme.background }]}
-      edges={['top', 'bottom']}
-    >
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      {/* Dimmed app behind the popup; also blocks taps to the app. */}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          styles.scrim,
+          { backgroundColor: theme.scrim },
+        ]}
+      />
+
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.center}
         showsVerticalScrollIndicator={false}
       >
-        <View
-          style={[
-            styles.heroBadge,
-            {
-              backgroundColor: theme.surfaceContainer,
-              borderColor: theme.outlineVariant,
-            },
-          ]}
-        >
-          <MaterialIcon name="sync" size={34} color={theme.brand} />
-        </View>
-
-        <View style={styles.headline}>
-          <Text style={[styles.title, { color: theme.onSurface }]}>
-            App Update
-          </Text>
-          <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
-            {subtitle}
-          </Text>
-        </View>
-
         <View
           style={[
             styles.card,
             {
               backgroundColor: theme.surfaceContainerLowest,
               borderColor: theme.outlineVariant,
+              shadowColor: theme.shadow,
             },
           ]}
         >
-          <Text style={[styles.cardLabel, { color: theme.onSurfaceVariant }]}>
-            NEW VERSION
-          </Text>
-          <View style={styles.versionRow}>
-            <Text style={[styles.version, { color: theme.onSurface }]}>
-              {release.version}
-            </Text>
-            {currentVersion && currentVersion !== release.version ? (
+          {/* Version + required marker (no close: the update is mandatory) */}
+          <View style={styles.header}>
+            <View style={styles.versionRow}>
+              <View style={[styles.dot, { backgroundColor: theme.brand }]} />
+              <View
+                style={[
+                  styles.pill,
+                  { backgroundColor: theme.primaryContainer },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.pillText,
+                    { color: theme.onPrimaryContainer },
+                  ]}
+                >
+                  {`v${release.version}`}
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.requiredChip,
+                {
+                  backgroundColor: theme.surfaceContainerLow,
+                  borderColor: theme.outlineVariant,
+                },
+              ]}
+            >
+              <MaterialIcon
+                name="lock-outline"
+                size={12}
+                color={theme.onSurfaceVariant}
+              />
               <Text
                 style={[
-                  styles.versionFrom,
+                  styles.requiredText,
                   { color: theme.onSurfaceVariant },
                 ]}
               >
-                from {currentVersion}
+                Required
               </Text>
-            ) : null}
+            </View>
           </View>
+
+          {/* Title */}
+          <View>
+            <Text style={[styles.eyebrow, { color: theme.brand }]}>
+              What’s ME
+            </Text>
+            <Text style={[styles.title, { color: theme.onSurface }]}>
+              Update Available
+            </Text>
+          </View>
+
+          {/* Download progress */}
+          {showProgress && (
+            <View style={styles.progressBlock}>
+              <View style={styles.progressHeader}>
+                <Text
+                  style={[styles.progressBytes, { color: theme.onSurface }]}
+                >
+                  {isAvailable || !downloadedLabel
+                    ? `${totalLabel || 'APK'} download`
+                    : `${downloadedLabel} / ${totalLabel}`}
+                </Text>
+                <Text style={[styles.progressPercent, { color: theme.brand }]}>
+                  {`${clampedProgress}%`}
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.progressTrack,
+                  { backgroundColor: theme.surfaceContainerHigh },
+                ]}
+                accessibilityRole="progressbar"
+                accessibilityLabel="Update download progress"
+                accessibilityValue={{
+                  min: 0,
+                  max: 100,
+                  now: clampedProgress,
+                }}
+              >
+                <LinearGradient
+                  colors={[theme.primaryContainer, theme.brand]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[
+                    styles.progressFill,
+                    { width: `${clampedProgress}%` },
+                  ]}
+                />
+              </View>
+
+              <View style={styles.progressFooter}>
+                <Text
+                  style={[
+                    styles.progressNote,
+                    { color: theme.onSurfaceVariant },
+                  ]}
+                >
+                  {etaLabel}
+                </Text>
+              </View>
+            </View>
+          )}
 
           <View
             style={[styles.divider, { backgroundColor: theme.outlineVariant }]}
           />
 
-          <Text style={[styles.cardLabel, { color: theme.onSurfaceVariant }]}>
-            WHAT’S NEW
-          </Text>
-          <Text style={[styles.notes, { color: theme.onSurfaceVariant }]}>
-            {release.notes.trim() ||
-              'Bug fixes and performance improvements.'}
-          </Text>
-        </View>
+          {/* Options */}
+          <View style={styles.options}>
+            <View style={styles.optionRow}>
+              <View style={styles.optionText}>
+                <Text style={[styles.optionTitle, { color: theme.onSurface }]}>
+                  Wi-Fi only
+                </Text>
+                <Text
+                  style={[
+                    styles.optionBody,
+                    { color: theme.onSurfaceVariant },
+                  ]}
+                >
+                  Save mobile data
+                </Text>
+              </View>
+              <Switch
+                value={autoDownload}
+                onValueChange={onAutoDownloadChange}
+                trackColor={{
+                  false: theme.surfaceContainerHigh,
+                  true: theme.primaryContainer,
+                }}
+                thumbColor={autoDownload ? theme.brand : theme.surfaceContainerLowest}
+                accessibilityLabel="Wi-Fi only"
+              />
+            </View>
 
-        {!hasNoApk && !isError && (
-          <View style={styles.progressBlock}>
             <View
               style={[
-                styles.progressTrack,
+                styles.divider,
+                { backgroundColor: theme.outlineVariant },
+              ]}
+            />
+
+            <View style={styles.optionRow}>
+              <View style={styles.optionText}>
+                <Text style={[styles.optionTitle, { color: theme.onSurface }]}>
+                  Background install
+                </Text>
+                <Text
+                  style={[
+                    styles.optionBody,
+                    { color: theme.onSurfaceVariant },
+                  ]}
+                >
+                  Install when the download finishes
+                </Text>
+              </View>
+              <Switch
+                value={autoInstall}
+                onValueChange={onAutoInstallChange}
+                trackColor={{
+                  false: theme.surfaceContainerHigh,
+                  true: theme.primaryContainer,
+                }}
+                thumbColor={autoInstall ? theme.brand : theme.surfaceContainerLowest}
+                accessibilityLabel="Background install"
+              />
+            </View>
+          </View>
+
+          {/* No direct APK */}
+          {hasNoApk && (
+            <View
+              style={[
+                styles.notice,
                 {
-                  backgroundColor: theme.surfaceContainer,
+                  backgroundColor: theme.surfaceContainerLow,
                   borderColor: theme.outlineVariant,
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    backgroundColor: theme.brand,
-                    width: `${isInstalling ? 100 : progress}%`,
-                  },
-                ]}
+              <MaterialIcon
+                name="information-outline"
+                size={20}
+                color={theme.brand}
               />
+              <Text
+                style={[styles.noticeText, { color: theme.onSurfaceVariant }]}
+              >
+                This release doesn’t include a direct APK, so the app won’t
+                open GitHub. Please check again later.
+              </Text>
             </View>
-            <Text
-              style={[
-                styles.progressLabel,
-                { color: theme.onSurfaceVariant },
-              ]}
+          )}
+
+          {isError && (
+            <Text style={[styles.errorText, { color: theme.error }]}>
+              {error ?? 'Something went wrong while downloading the update.'}
+            </Text>
+          )}
+
+          {/* Action */}
+          <View style={styles.actions}>
+            <TouchableOpacity
+              onPress={handlePrimary}
+              disabled={isBusy}
+              activeOpacity={0.9}
+              accessibilityRole="button"
             >
-              {isBusy ? busyText : 'Ready to install'}
-            </Text>
-          </View>
-        )}
+              <LinearGradient
+                colors={
+                  isBusy
+                    ? [theme.surfaceContainerHigh, theme.surfaceContainerHigh]
+                    : [theme.brand, theme.primaryDark]
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.primaryButton}
+              >
+                {isBusy ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={theme.onSurface}
+                  />
+                ) : (
+                  <MaterialIcon
+                    name={primaryIcon}
+                    size={20}
+                    color={theme.onBrand}
+                    style={styles.buttonIcon}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.primaryButtonText,
+                    { color: isBusy ? theme.onSurface : theme.onBrand },
+                  ]}
+                >
+                  {primaryLabel}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
 
-        {hasNoApk && (
-          <View
-            style={[
-              styles.notice,
-              {
-                backgroundColor: theme.surfaceContainerLowest,
-                borderColor: theme.outlineVariant,
-              },
-            ]}
-          >
-            <MaterialIcon
-              name="information-outline"
-              size={22}
-              color={theme.brand}
-            />
-            <Text style={[styles.noticeTitle, { color: theme.onSurface }]}>
-              No direct APK in this release
-            </Text>
-            <Text
-              style={[styles.noticeBody, { color: theme.onSurfaceVariant }]}
-            >
-              A direct download isn’t available for this release, so the app
-              won’t open GitHub. Please check again later.
-            </Text>
+            <View style={styles.footerNoticeRow}>
+              <MaterialIcon
+                name="lock-outline"
+                size={12}
+                color={theme.onSurfaceVariant}
+              />
+              <Text
+                style={[
+                  styles.footerNotice,
+                  { color: theme.onSurfaceVariant },
+                ]}
+              >
+                This update can’t be skipped.
+              </Text>
+            </View>
           </View>
-        )}
-
-        {isError && (
-          <Text style={[styles.errorText, { color: theme.error }]}>
-            {error ?? 'Something went wrong while downloading the update.'}
-          </Text>
-        )}
-
-        {hasNoApk ? (
-          <TouchableOpacity
-            style={[styles.primaryButton, { backgroundColor: theme.brand }]}
-            onPress={onRecheck}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-          >
-            <Text style={styles.primaryButtonText}>Check again</Text>
-          </TouchableOpacity>
-        ) : isError ? (
-          <TouchableOpacity
-            style={[styles.primaryButton, { backgroundColor: theme.brand }]}
-            onPress={onRetry}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-          >
-            <Text style={styles.primaryButtonText}>Retry download</Text>
-          </TouchableOpacity>
-        ) : isBusy ? (
-          <View
-            style={[
-              styles.busyButton,
-              {
-                backgroundColor: theme.surfaceContainerLow,
-                borderColor: theme.outlineVariant,
-              },
-            ]}
-          >
-            <ActivityIndicator size="small" color={theme.brand} />
-            <Text style={[styles.busyButtonText, { color: theme.onSurface }]}>
-              {busyText}
-            </Text>
-          </View>
-        ) : (
-          <TouchableOpacity
-            style={[styles.primaryButton, { backgroundColor: theme.brand }]}
-            onPress={onInstall}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-          >
-            <MaterialIcon
-              name="download"
-              size={18}
-              color="#FFFFFF"
-              style={styles.buttonIcon}
-            />
-            <Text style={styles.primaryButtonText}>Install update</Text>
-          </TouchableOpacity>
-        )}
+        </View>
       </ScrollView>
-
-      <View style={styles.footer}>
-        <Text style={[styles.footerNotice, { color: theme.onSurfaceVariant }]}>
-          This update cannot be skipped. The app stays on this screen until the
-          new version is installed.
-        </Text>
-      </View>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 1000,
+  root: {
+    flex: 1,
   },
-  content: {
+  scrim: {
+    opacity: 0.45,
+  },
+  center: {
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 16,
-  },
-  heroBadge: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: 22,
-  },
-  headline: {
-    alignItems: 'center',
-    marginBottom: 28,
-    paddingHorizontal: 8,
-  },
-  title: {
-    fontSize: 30,
-    fontWeight: '700',
-    letterSpacing: -0.6,
-    lineHeight: 36,
-  },
-  subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
-    textAlign: 'center',
-    marginTop: 10,
-    maxWidth: 310,
+    paddingVertical: 24,
   },
   card: {
-    borderRadius: 16,
+    width: '100%',
+    maxWidth: 380,
+    alignSelf: 'center',
+    borderRadius: 24,
     borderWidth: 1,
-    padding: 20,
-    marginBottom: 24,
+    padding: 24,
+    gap: 24,
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 16,
   },
-  cardLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   versionRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 10,
-    marginTop: 4,
-    marginBottom: 14,
+    alignItems: 'center',
+    gap: 8,
   },
-  version: {
-    fontSize: 26,
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  pill: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  pillText: {
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '700',
-    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
   },
-  versionFrom: {
-    fontSize: 13,
-    fontWeight: '500',
+  requiredChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginBottom: 14,
+  requiredText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
   },
-  notes: {
-    fontSize: 13.5,
-    lineHeight: 21,
-    marginTop: 8,
+  eyebrow: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  title: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '800',
+    letterSpacing: -0.25,
   },
   progressBlock: {
-    paddingHorizontal: 4,
-    marginBottom: 22,
+    gap: 6,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  progressBytes: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  progressPercent: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    borderWidth: 1,
+    width: '100%',
+    height: 12,
+    borderRadius: 999,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 999,
   },
-  progressLabel: {
+  progressFooter: {
+    alignItems: 'flex-end',
+  },
+  progressNote: {
     fontSize: 12,
-    fontWeight: '500',
-    textAlign: 'center',
-    marginTop: 10,
-    letterSpacing: 0.3,
+    lineHeight: 16,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+  },
+  options: {
+    gap: 16,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  optionText: {
+    flex: 1,
+  },
+  optionTitle: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '700',
+  },
+  optionBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
+    marginTop: 2,
   },
   notice: {
     borderRadius: 16,
     borderWidth: 1,
-    padding: 20,
-    alignItems: 'center',
-    marginBottom: 22,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
   },
-  noticeTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 10,
-  },
-  noticeBody: {
+  noticeText: {
+    flex: 1,
     fontSize: 13,
     lineHeight: 19,
-    textAlign: 'center',
-    marginTop: 6,
+    fontWeight: '600',
   },
   errorText: {
     fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '600',
     textAlign: 'center',
-    marginBottom: 16,
+  },
+  actions: {
+    gap: 12,
   },
   primaryButton: {
-    height: 52,
-    borderRadius: 12,
+    height: 56,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 24,
   },
   primaryButtonText: {
     fontSize: 15,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
+    lineHeight: 20,
+    fontWeight: '700',
+    letterSpacing: 0.1,
   },
   buttonIcon: {
-    marginRight: 10,
+    marginRight: 8,
   },
-  busyButton: {
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1,
+  footerNoticeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-  },
-  busyButtonText: {
-    fontSize: 15,
-    fontWeight: '500',
-    letterSpacing: -0.2,
-  },
-  footer: {
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    paddingBottom: 12,
+    gap: 6,
   },
   footerNotice: {
     fontSize: 12,
-    lineHeight: 18,
-    textAlign: 'center',
-    maxWidth: 340,
-    alignSelf: 'center',
+    lineHeight: 16,
+    fontWeight: '600',
   },
 });
 

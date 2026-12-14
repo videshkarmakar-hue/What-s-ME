@@ -21,11 +21,11 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
 
     <!--
-      What's ME works fully offline. react-native-video pulls in
-      ACCESS_NETWORK_STATE for streaming, which this app never uses, so we strip
-      it to keep the permission set minimal.
+      The update flow only uses the connection type to honor the
+      "Auto-download on Wi-Fi" preference; no network traffic beyond the
+      GitHub release check and APK download.
     -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <queries>
         <package android:name="com.whatsapp" />

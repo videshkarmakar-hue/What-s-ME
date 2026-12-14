@@ -1,4 +1,7 @@
 import {
+  extractHighlights,
+  formatApkSize,
+  formatEta,
   isNewerVersion,
   normalizeTagName,
   parseReleaseResponse,
@@ -138,5 +141,46 @@ describe('GitHub release parsing', () => {
     expect(parseReleaseResponse(null)).toBeNull();
     expect(parseReleaseResponse({})).toBeNull();
     expect(parseReleaseResponse({ tag_name: '' })).toBeNull();
+  });
+});
+
+describe('Update screen helpers', () => {
+  it('turns markdown release notes into clean highlight lines', () => {
+    const notes = [
+      '## What’s new',
+      '- HD video saves in original quality',
+      '* Faster status loading',
+      '',
+      '[Full changelog](https://example.com)',
+    ].join('\n');
+
+    expect(extractHighlights(notes)).toEqual([
+      'HD video saves in original quality',
+      'Faster status loading',
+    ]);
+  });
+
+  it('hides the CI build boilerplate behind a friendly default', () => {
+    const notes =
+      'Fresh standalone release APK built from 0123456789abcdef. Bundled JS, minified. Open the app to install this update directly - no GitHub visit needed.';
+    expect(extractHighlights(notes)).toEqual([
+      'Bug fixes and performance improvements.',
+    ]);
+  });
+
+  it('limits highlights to the requested count', () => {
+    expect(extractHighlights('a\nb\nc\nd\ne', 2)).toEqual(['a', 'b']);
+  });
+
+  it('formats the APK size for the version pill', () => {
+    expect(formatApkSize(0)).toBe('');
+    expect(formatApkSize(48_878_523)).toBe('46.6 MB');
+    expect(formatApkSize(5 * 1024 * 1024)).toBe('5.0 MB');
+  });
+
+  it('formats the remaining download time', () => {
+    expect(formatEta(0)).toBe('');
+    expect(formatEta(3.6)).toBe('~4s left');
+    expect(formatEta(95)).toBe('~2m left');
   });
 });

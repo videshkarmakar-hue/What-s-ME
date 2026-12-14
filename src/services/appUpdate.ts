@@ -11,6 +11,8 @@ const RELEASES_API =
   'https://api.github.com/repos/videshkarmakar-hue/What-s-ME/releases';
 const FALLBACK_VERSION = '1.0.11';
 const LAST_UPDATE_CODE_KEY = '@whatsme_last_update_code';
+const AUTO_DOWNLOAD_KEY = '@whatsme_auto_download';
+const AUTO_INSTALL_KEY = '@whatsme_auto_install';
 
 const native: {
   getVersionName?: () => Promise<string | null>;
@@ -18,6 +20,7 @@ const native: {
   getApkVersionName?: (path: string) => Promise<string | null>;
   getApkVersionCode?: (path: string) => Promise<string | null>;
   installApk?: (path: string) => Promise<boolean>;
+  isOnWifi?: () => Promise<boolean>;
 } | undefined = NativeModules.AppUpdateModule;
 
 export const APP_UPDATE_API_URL = RELEASES_API;
@@ -182,5 +185,59 @@ export async function getLastUpdateCode(): Promise<number | null> {
     return Number.isFinite(code) && value !== null ? code : null;
   } catch {
     return null;
+  }
+}
+
+/** "Auto-download on Wi-Fi" preference, enabled by default. */
+export async function getAutoDownload(): Promise<boolean> {
+  try {
+    const value = await AsyncStorage.getItem(AUTO_DOWNLOAD_KEY);
+    return value === null ? true : value === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export async function saveAutoDownload(enabled: boolean): Promise<void> {
+  try {
+    await AsyncStorage.setItem(AUTO_DOWNLOAD_KEY, String(enabled));
+  } catch {
+    // Preference is best-effort; default stays enabled.
+  }
+}
+
+/**
+ * True when the active connection is Wi-Fi. Unknown platforms and missing
+ * native support report true so auto-download is never silently disabled.
+ */
+export async function isOnWifi(): Promise<boolean> {
+  try {
+    const value = await native?.isOnWifi?.();
+    return value !== false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * "Background install" preference: hand the verified APK to the system
+ * installer as soon as the download finishes, instead of waiting for a tap.
+ * Android always shows its own install confirmation, so this is not a silent
+ * install.
+ */
+export async function getAutoInstall(): Promise<boolean> {
+  try {
+    const value = await AsyncStorage.getItem(AUTO_INSTALL_KEY);
+    return value === null ? true : value === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export async function saveAutoInstall(enabled: boolean): Promise<void> {
+  try {
+    await AsyncStorage.setItem(AUTO_INSTALL_KEY, String(enabled));
+  } catch {
+    // Preference is best-effort; default stays enabled.
   }
 }

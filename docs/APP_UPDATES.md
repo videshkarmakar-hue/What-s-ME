@@ -36,6 +36,28 @@ per-ABI install.
 Settings. It shows the installed version, the last check result and a
 "Check for updates" action that runs the same mandatory in-app flow.
 
+## Update popup
+
+`src/screens/AppUpdateScreen.tsx` is a centred popup card over the dimmed app
+(the React Native `Modal` is `transparent`, so the home screen stays visible
+behind the scrim). It shows a version pill, a required marker, live download
+progress (downloaded / total, percentage, estimated time left), two option rows
+and one primary action. There is no close control.
+
+- **Wi-Fi only** (`@whatsme_auto_download`, on by default): when enabled and
+  the device is on Wi-Fi, the APK downloads on its own. Off Wi-Fi, the popup
+  opens immediately and the download starts on tap. The connection type comes
+  from `AppUpdateModule.isOnWifi` and only gates auto-download; it never blocks
+  an update.
+- **Background install** (`@whatsme_auto_install`, on by default): as soon as
+  the downloaded APK's version is verified, hand it to the system installer
+  without waiting for another tap. Android still shows its own confirmation, so
+  this is not a silent install.
+
+`extractHighlights` is still available for turning release notes into short
+lines if the popup grows a "What's new" section, but the compact design does
+not show it.
+
 ## Automatic publishing
 
 `.github/workflows/release-apk.yml` runs on every push to `main`:
