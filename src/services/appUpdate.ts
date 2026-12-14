@@ -9,7 +9,7 @@ import {
 
 const RELEASES_API =
   'https://api.github.com/repos/videshkarmakar-hue/What-s-ME/releases';
-const FALLBACK_VERSION = '1.0.12';
+const FALLBACK_VERSION = '1.0.13';
 const LAST_UPDATE_CODE_KEY = '@whatsme_last_update_code';
 const AUTO_DOWNLOAD_KEY = '@whatsme_auto_download';
 const AUTO_INSTALL_KEY = '@whatsme_auto_install';
