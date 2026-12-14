@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -16,7 +17,6 @@ import {
 import * as RNLocalize from 'react-native-localize';
 import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
-import LinearGradient from 'react-native-linear-gradient';
 import { getDefaultDialCode } from '../utils/countryDialCodes';
 import { LanguageCode, useLanguage } from '../context/LanguageContext';
 import { useFeedback } from '../context/FeedbackContext';
@@ -152,18 +152,11 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose: _onClose, onHe
               },
             ]}
           >
-            <LinearGradient
-              colors={[theme.primaryContainer, theme.brand]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
+            <Image
+              source={require('../assets/logo.png')}
               style={styles.avatar}
-            >
-              <MaterialIcons
-                name="bolt"
-                size={24}
-                color={theme.onBrand}
-              />
-            </LinearGradient>
+              resizeMode="contain"
+            />
             <View style={styles.profileText}>
               <Text
                 style={[styles.profileName, { color: theme.onPrimaryContainer }]}

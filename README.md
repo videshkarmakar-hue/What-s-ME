@@ -1,7 +1,7 @@
 
 <p align="center">
   <img
-    src="https://cdn.phototourl.com/member/2026-11-26-e888425d-1411-4249-a61b-d946b3b93452.png"
+    src="https://cdn.phototourl.com/member/2026-12-14-920fa4b9-d0bf-4ff3-abd4-133c8e1816f6.png"
     alt="Image Preview"
     width="250"
   />

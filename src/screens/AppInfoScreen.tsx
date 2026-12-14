@@ -11,9 +11,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useLanguage } from '../context/LanguageContext';
 
-const LOGO_URL =
-  'https://cdn.phototourl.com/member/2026-11-26-e888425d-1411-4249-a61b-d946b3b93452.png';
-
 const BG = '#FCF9F2';
 const CARD = '#F9F3E4';
 const TEXT = '#251818';
@@ -57,7 +54,11 @@ const AppInfoScreen: React.FC<AppInfoScreenProps> = ({ onClose }) => {
       <ScrollView contentContainerStyle={styles.content}>
         {/* Hero */}
         <View style={styles.hero}>
-          <Image source={{ uri: LOGO_URL }} style={styles.logo} resizeMode="contain" />
+          <Image
+            source={require('../assets/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
           <Text style={styles.heroName}>WHAT&apos;S ME</Text>
           <Text style={styles.heroTagline}>
             Your Friends WhatsApp Status Can Save on Your Phone.

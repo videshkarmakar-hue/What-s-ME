@@ -12,6 +12,7 @@ import {
   BackHandler,
   Dimensions,
   Easing,
+  Image,
   Linking,
   PanResponder,
   StatusBar,
@@ -21,7 +22,6 @@ import {
   View,
 } from 'react-native';
 import MaterialIcon from 'react-native-vector-icons/MaterialIcons';
-import LinearGradient from 'react-native-linear-gradient';
 import {
   SafeAreaProvider,
   SafeAreaView,
@@ -456,14 +456,11 @@ function AppContent() {
             ) : (
               <View style={styles.headerRow}>
                 <View style={styles.headerLeft}>
-                  <LinearGradient
-                    colors={[theme.primaryContainer, theme.brand]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
+                  <Image
+                    source={require('./src/assets/logo.png')}
                     style={styles.logoBadge}
-                  >
-                    <MaterialIcon name="bolt" size={18} color={theme.onBrand} />
-                  </LinearGradient>
+                    resizeMode="contain"
+                  />
                   <Text
                     style={[styles.headerTitle, { color: theme.onSurface }]}
                   >
