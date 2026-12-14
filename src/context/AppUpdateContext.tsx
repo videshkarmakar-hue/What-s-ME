@@ -1,7 +1,10 @@
 import React, {
   PropsWithChildren,
+  createContext,
   useCallback,
+  useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -11,10 +14,10 @@ import {
   deleteDownloadedApk,
   downloadReleaseApk,
   fetchLatestRelease,
-  getCurrentAppVersion,
-  getCurrentAppVersionCode,
   getApkVersion,
   getApkVersionCode,
+  getCurrentAppVersion,
+  getCurrentAppVersionCode,
   getLastUpdateCode,
   installApk,
   markUpdateInstalled,
@@ -27,26 +30,71 @@ import {
 
 const RECHECK_THROTTLE_MS = 60_000;
 
+export type AppUpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'up-to-date'
+  | 'available'
+  | 'no-apk'
+  | 'error';
+
+export interface AppUpdateContextValue {
+  /** Installed version name, read from the native package manager. */
+  currentVersion: string;
+  /** Result of the most recent check, used by the settings section. */
+  status: AppUpdateStatus;
+  /** Version of the release that is being downloaded or is ready. */
+  availableVersion: string | null;
+  /** Last time a check finished successfully or not. */
+  lastCheckedAt: number | null;
+  /** User-initiated check, e.g. from the "App Update" settings section. */
+  checkNow: () => void;
+}
+
+const AppUpdateContext = createContext<AppUpdateContextValue | undefined>(
+  undefined,
+);
+
 function describeError(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   return 'Something went wrong while downloading the update.';
 }
 
 /**
- * Checks GitHub Releases on launch and foreground resume. The update decision
- * uses the version embedded in the APK file, not just the release tag, so a
- * mismatched tag cannot cause an endless update prompt after installing.
+ * Owns the in-app App Update flow:
+ *
+ * - checks GitHub Releases on launch and on foreground resume,
+ * - downloads the APK in-app and opens the Android installer,
+ * - keeps a mandatory, non-dismissible update screen,
+ * - never opens GitHub. A release without an APK asset shows an in-app
+ *   "direct download isn't available" message instead.
  */
-const AppUpdateGate: React.FC<PropsWithChildren> = ({ children }) => {
+export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
+  children,
+}) => {
   const [release, setRelease] = useState<AppRelease | null>(null);
   const [phase, setPhase] = useState<AppUpdatePhase>('downloading');
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [currentVersion, setCurrentVersion] = useState('');
+  const [status, setStatus] = useState<AppUpdateStatus>('idle');
+  const [availableVersion, setAvailableVersion] = useState<string | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
 
   const lastCheckRef = useRef(0);
   const downloadedPathRef = useRef<string | null>(null);
   const activeReleaseRef = useRef<AppRelease | null>(null);
   const apkCodeRef = useRef<number | null>(null);
+  const releaseRef = useRef<AppRelease | null>(null);
+  const phaseRef = useRef<AppUpdatePhase>('downloading');
+
+  useEffect(() => {
+    releaseRef.current = release;
+  }, [release]);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   /** Downloads the APK, verifies its real version, and only then shows the gate. */
   const prepareUpdate = useCallback(
@@ -57,12 +105,16 @@ const AppUpdateGate: React.FC<PropsWithChildren> = ({ children }) => {
         setError(null);
         setPhase('no-apk');
         setRelease(target);
+        setStatus('no-apk');
+        setAvailableVersion(target.version);
         return;
       }
 
       setError(null);
       setProgress(0);
       setPhase('downloading');
+      setStatus('available');
+      setAvailableVersion(target.version);
 
       try {
         const path = await downloadReleaseApk(target.apk, setProgress);
@@ -77,37 +129,50 @@ const AppUpdateGate: React.FC<PropsWithChildren> = ({ children }) => {
           apkVersion,
         );
 
-        // versionCode is the authoritative comparison. The stored marker
-        // covers the case where Android reports a stale version after install.
+        // Version name decides whether an update exists: the installed build
+        // may be a per-ABI APK whose versionCode was multiplied in build.gradle
+        // and can outrank a newer universal APK's code. versionCode is only a
+        // tie-breaker for re-published builds of the same version.
+        const versionIsNewer = isNewerVersion(
+          effectiveVersion,
+          installedVersion,
+        );
         const baselineCode = Math.max(installedCode ?? 0, lastCode ?? 0);
-        const alreadyInstalled =
-          apkCode !== null
-            ? apkCode <= baselineCode
-            : !isNewerVersion(effectiveVersion, installedVersion);
+        const codeIsNewer = apkCode !== null && apkCode > baselineCode;
 
-        if (alreadyInstalled) {
+        if (!versionIsNewer && !codeIsNewer) {
           await deleteDownloadedApk(path);
+          setAvailableVersion(null);
+          setStatus('up-to-date');
           return;
         }
 
         apkCodeRef.current = apkCode;
         downloadedPathRef.current = path;
         setRelease({ ...target, version: effectiveVersion });
+        setAvailableVersion(effectiveVersion);
         setProgress(100);
         setPhase('ready');
+        setStatus('available');
       } catch (downloadError) {
         setError(describeError(downloadError));
         setPhase('error');
         setRelease(target);
+        setStatus('error');
       }
     },
     [],
   );
 
   const checkForUpdate = useCallback(
-    async (force: boolean = false) => {
+    async (force: boolean = false, manual: boolean = false) => {
       // Never interrupt an install or a download that is already in progress.
-      if (release && !force && phase !== 'error' && phase !== 'no-apk') {
+      if (
+        releaseRef.current &&
+        !force &&
+        phaseRef.current !== 'error' &&
+        phaseRef.current !== 'no-apk'
+      ) {
         return;
       }
 
@@ -117,23 +182,40 @@ const AppUpdateGate: React.FC<PropsWithChildren> = ({ children }) => {
       }
       lastCheckRef.current = now;
 
+      if (manual) {
+        setError(null);
+        setStatus('checking');
+      }
+
       try {
         const installedVersion = await getCurrentAppVersion();
+        setCurrentVersion(installedVersion);
         const latest = await fetchLatestRelease();
-        if (!latest) return;
+        setLastCheckedAt(Date.now());
 
-        // A release without an APK cannot be installed, but still needs a
-        // decision based on its tag.
-        if (!latest.apk && !isNewerVersion(latest.version, installedVersion)) {
+        if (!latest) {
+          if (manual) setStatus('up-to-date');
+          return;
+        }
+
+        // Compare the release tag first: an up-to-date install must not
+        // download the same APK again on every launch/resume.
+        if (!isNewerVersion(latest.version, installedVersion)) {
+          setAvailableVersion(null);
+          setStatus('up-to-date');
           return;
         }
 
         await prepareUpdate(latest, installedVersion);
-      } catch {
-        // A failed check must never break or block the app.
+      } catch (checkError) {
+        if (manual) {
+          setError(describeError(checkError));
+          setStatus('error');
+        }
+        // A failed automatic check must never break or block the app.
       }
     },
-    [phase, release, prepareUpdate],
+    [prepareUpdate],
   );
 
   const checkRef = useRef(checkForUpdate);
@@ -142,13 +224,13 @@ const AppUpdateGate: React.FC<PropsWithChildren> = ({ children }) => {
   }, [checkForUpdate]);
 
   useEffect(() => {
-    void checkRef.current(true);
+    checkRef.current(true, false);
 
     const subscription = AppState.addEventListener(
       'change',
       (nextState: AppStateStatus) => {
         if (nextState === 'active') {
-          void checkRef.current(false);
+          checkRef.current(false, false);
         }
       },
     );
@@ -157,7 +239,7 @@ const AppUpdateGate: React.FC<PropsWithChildren> = ({ children }) => {
   }, []);
 
   const handleInstall = useCallback(async () => {
-    const target = activeReleaseRef.current ?? release;
+    const target = activeReleaseRef.current ?? releaseRef.current;
     if (!target) return;
 
     if (!downloadedPathRef.current) {
@@ -181,33 +263,50 @@ const AppUpdateGate: React.FC<PropsWithChildren> = ({ children }) => {
     } catch (installError) {
       setError(describeError(installError));
       setPhase('error');
+      setStatus('error');
     }
-  }, [release, prepareUpdate]);
+  }, [prepareUpdate]);
 
   const handleRetry = useCallback(() => {
-    const target = activeReleaseRef.current ?? release;
+    const target = activeReleaseRef.current ?? releaseRef.current;
     if (!target) return;
-    void getCurrentAppVersion().then(installedVersion =>
+    getCurrentAppVersion().then(installedVersion =>
       prepareUpdate(target, installedVersion),
     );
-  }, [release, prepareUpdate]);
+  }, [prepareUpdate]);
 
   const handleRecheck = useCallback(() => {
-    void checkRef.current(true);
+    checkRef.current(true, true);
+  }, []);
+
+  const checkNow = useCallback(() => {
+    checkRef.current(true, true);
   }, []);
 
   useEffect(() => {
     return () => {
-      void deleteDownloadedApk(downloadedPathRef.current);
+      deleteDownloadedApk(downloadedPathRef.current);
     };
   }, []);
 
+  const value = useMemo<AppUpdateContextValue>(
+    () => ({
+      currentVersion,
+      status,
+      availableVersion,
+      lastCheckedAt,
+      checkNow,
+    }),
+    [currentVersion, status, availableVersion, lastCheckedAt, checkNow],
+  );
+
   return (
-    <>
+    <AppUpdateContext.Provider value={value}>
       {children}
       {release && (
         <AppUpdateScreen
           release={release}
+          currentVersion={currentVersion}
           phase={phase}
           progress={progress}
           error={error}
@@ -216,8 +315,16 @@ const AppUpdateGate: React.FC<PropsWithChildren> = ({ children }) => {
           onRecheck={handleRecheck}
         />
       )}
-    </>
+    </AppUpdateContext.Provider>
   );
 };
 
-export default AppUpdateGate;
+export const useAppUpdate = (): AppUpdateContextValue => {
+  const context = useContext(AppUpdateContext);
+  if (!context) {
+    throw new Error('useAppUpdate must be used within AppUpdateProvider');
+  }
+  return context;
+};
+
+export default AppUpdateProvider;

@@ -60,15 +60,61 @@ describe('GitHub release parsing', () => {
     expect(release?.apk?.url).toBe(asset.browser_download_url);
   });
 
-  it('prefers a debug APK when present', () => {
+  it('prefers the release APK over a debug APK', () => {
     const release = parseReleaseResponse({
       tag_name: 'v1.0.3',
       assets: [
-        asset,
         { ...asset, name: 'What-s-ME-v1.0.3-debug.apk' },
+        asset,
       ],
     });
-    expect(release?.apk?.name).toBe('What-s-ME-v1.0.3-debug.apk');
+    expect(release?.apk?.name).toBe(asset.name);
+  });
+
+  it('ignores stale APK assets from older releases', () => {
+    const release = parseReleaseResponse({
+      tag_name: 'v1.0.9',
+      assets: [
+        { ...asset, name: 'What-s-ME-v1.0.7-arm64-v8a-release.apk' },
+        { ...asset, name: 'What-s-ME-v1.0.7-universal-release.apk' },
+        { ...asset, name: 'What-s-ME-v1.0.9-release.apk' },
+      ],
+    });
+    expect(release?.apk?.name).toBe('What-s-ME-v1.0.9-release.apk');
+  });
+
+  it('prefers the universal APK when several match the version', () => {
+    const release = parseReleaseResponse({
+      tag_name: 'v1.0.9',
+      assets: [
+        { ...asset, name: 'What-s-ME-v1.0.9-arm64-v8a-release.apk' },
+        { ...asset, name: 'What-s-ME-v1.0.9-universal-release.apk' },
+        { ...asset, name: 'What-s-ME-v1.0.9-armeabi-v7a-release.apk' },
+      ],
+    });
+    expect(release?.apk?.name).toBe('What-s-ME-v1.0.9-universal-release.apk');
+  });
+
+  it('does not match a version that is only a prefix of another', () => {
+    const release = parseReleaseResponse({
+      tag_name: 'v1.0.9',
+      assets: [
+        { ...asset, name: 'What-s-ME-v1.0.90-arm64-v8a-release.apk' },
+        { ...asset, name: 'What-s-ME-v1.0.9-arm64-v8a-release.apk' },
+      ],
+    });
+    expect(release?.apk?.name).toBe('What-s-ME-v1.0.9-arm64-v8a-release.apk');
+  });
+
+  it('falls back to the first APK when no asset matches the release version', () => {
+    const release = parseReleaseResponse({
+      tag_name: 'v1.0.9',
+      assets: [
+        { ...asset, name: 'What-s-ME-v1.0.8-arm64-v8a-release.apk' },
+        { ...asset, name: 'What-s-ME-v1.0.8-universal-release.apk' },
+      ],
+    });
+    expect(release?.apk?.name).toBe('What-s-ME-v1.0.8-universal-release.apk');
   });
 
   it('reports no direct APK when a release has no APK asset', () => {

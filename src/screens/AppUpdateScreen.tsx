@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { AppRelease } from '../utils/appUpdate';
+import { useTheme } from '../context/ThemeContext';
 
 export type AppUpdatePhase =
   | 'downloading'
@@ -21,6 +22,7 @@ export type AppUpdatePhase =
 
 interface AppUpdateScreenProps {
   release: AppRelease;
+  currentVersion?: string;
   phase: AppUpdatePhase;
   progress: number;
   error: string | null;
@@ -29,13 +31,6 @@ interface AppUpdateScreenProps {
   onRecheck: () => void;
 }
 
-const ACCENT = '#7F011F';
-const SURFACE = '#F9F3E4';
-const SURFACE_ELEVATED = '#F5EBD0';
-const TEXT_PRIMARY = '#251818';
-const TEXT_SECONDARY = '#5C4D48';
-const LABEL_MUTED = '#5C4D48';
-
 /**
  * Mandatory, non-dismissible App Update screen. It never opens GitHub:
  * an APK asset is downloaded and installed in-app, and a release without an
@@ -43,6 +38,7 @@ const LABEL_MUTED = '#5C4D48';
  */
 const AppUpdateScreen: React.FC<AppUpdateScreenProps> = ({
   release,
+  currentVersion,
   phase,
   progress,
   error,
@@ -50,6 +46,8 @@ const AppUpdateScreen: React.FC<AppUpdateScreenProps> = ({
   onRetry,
   onRecheck,
 }) => {
+  const { theme } = useTheme();
+
   // No back gesture/button can dismiss a required update.
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -67,85 +65,163 @@ const AppUpdateScreen: React.FC<AppUpdateScreenProps> = ({
 
   const busyText = isInstalling
     ? 'Installing update…'
-    : `Downloading update... ${progress}%`;
+    : `Downloading update… ${progress}%`;
+
+  const subtitle = useMemo(() => {
+    if (hasNoApk) {
+      return 'A direct download isn’t available for this release yet.';
+    }
+    if (isError) {
+      return 'The update didn’t finish downloading. Retry to continue.';
+    }
+    if (isInstalling) {
+      return 'Finish the installation in the system dialog to continue.';
+    }
+    if (isDownloading) {
+      return 'Downloading the latest version. This update is required.';
+    }
+    return 'The new version is ready to install.';
+  }, [hasNoApk, isError, isInstalling, isDownloading]);
 
   return (
-    <SafeAreaView style={styles.overlay} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.overlay, { backgroundColor: theme.background }]}
+      edges={['top', 'bottom']}
+    >
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero badge */}
-        <View style={styles.heroBadge}>
-          <MaterialIcon name="sync" size={36} color={ACCENT} />
+        <View
+          style={[
+            styles.heroBadge,
+            {
+              backgroundColor: theme.surfaceContainer,
+              borderColor: theme.outlineVariant,
+            },
+          ]}
+        >
+          <MaterialIcon name="sync" size={34} color={theme.brand} />
         </View>
 
-        {/* Headline */}
         <View style={styles.headline}>
-          <Text style={styles.title}>App Update</Text>
-          <Text style={styles.subtitle}>
-            A new version of What&apos;s ME is available. This update is
-            required to continue.
+          <Text style={[styles.title, { color: theme.onSurface }]}>
+            App Update
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.onSurfaceVariant }]}>
+            {subtitle}
           </Text>
         </View>
 
-        {/* Release details card */}
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.surfaceContainerLowest,
+              borderColor: theme.outlineVariant,
+            },
+          ]}
+        >
+          <Text style={[styles.cardLabel, { color: theme.onSurfaceVariant }]}>
+            NEW VERSION
+          </Text>
           <View style={styles.versionRow}>
-            <Text style={styles.cardLabel}>NEW VERSION</Text>
-            <Text style={styles.version}>{release.version}</Text>
+            <Text style={[styles.version, { color: theme.onSurface }]}>
+              {release.version}
+            </Text>
+            {currentVersion && currentVersion !== release.version ? (
+              <Text
+                style={[
+                  styles.versionFrom,
+                  { color: theme.onSurfaceVariant },
+                ]}
+              >
+                from {currentVersion}
+              </Text>
+            ) : null}
           </View>
-          <View style={styles.divider} />
-          <Text style={styles.cardLabel}>WHAT&apos;S NEW</Text>
-          <Text style={styles.notes}>
+
+          <View
+            style={[styles.divider, { backgroundColor: theme.outlineVariant }]}
+          />
+
+          <Text style={[styles.cardLabel, { color: theme.onSurfaceVariant }]}>
+            WHAT’S NEW
+          </Text>
+          <Text style={[styles.notes, { color: theme.onSurfaceVariant }]}>
             {release.notes.trim() ||
               'Bug fixes and performance improvements.'}
           </Text>
         </View>
 
-        {/* Progress */}
         {!hasNoApk && !isError && (
           <View style={styles.progressBlock}>
-            <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressTrack,
+                {
+                  backgroundColor: theme.surfaceContainer,
+                  borderColor: theme.outlineVariant,
+                },
+              ]}
+            >
               <View
                 style={[
                   styles.progressFill,
-                  { width: `${isInstalling ? 100 : progress}%` },
+                  {
+                    backgroundColor: theme.brand,
+                    width: `${isInstalling ? 100 : progress}%`,
+                  },
                 ]}
               />
             </View>
-            <Text style={styles.progressLabel}>
+            <Text
+              style={[
+                styles.progressLabel,
+                { color: theme.onSurfaceVariant },
+              ]}
+            >
               {isBusy ? busyText : 'Ready to install'}
             </Text>
           </View>
         )}
 
-        {/* No direct APK */}
         {hasNoApk && (
-          <View style={styles.notice}>
+          <View
+            style={[
+              styles.notice,
+              {
+                backgroundColor: theme.surfaceContainerLowest,
+                borderColor: theme.outlineVariant,
+              },
+            ]}
+          >
             <MaterialIcon
               name="information-outline"
-              size={24}
-              color={ACCENT}
+              size={22}
+              color={theme.brand}
             />
-            <Text style={styles.noticeTitle}>No direct APK in this release</Text>
-            <Text style={styles.noticeBody}>
-              A direct download isn&apos;t available for this release, so we
-              won&apos;t open GitHub. Please check again later.
+            <Text style={[styles.noticeTitle, { color: theme.onSurface }]}>
+              No direct APK in this release
+            </Text>
+            <Text
+              style={[styles.noticeBody, { color: theme.onSurfaceVariant }]}
+            >
+              A direct download isn’t available for this release, so the app
+              won’t open GitHub. Please check again later.
             </Text>
           </View>
         )}
 
         {isError && (
-          <Text style={styles.errorText}>
+          <Text style={[styles.errorText, { color: theme.error }]}>
             {error ?? 'Something went wrong while downloading the update.'}
           </Text>
         )}
 
-        {/* Action */}
         {hasNoApk ? (
           <TouchableOpacity
-            style={styles.primaryButton}
+            style={[styles.primaryButton, { backgroundColor: theme.brand }]}
             onPress={onRecheck}
             activeOpacity={0.85}
             accessibilityRole="button"
@@ -154,7 +230,7 @@ const AppUpdateScreen: React.FC<AppUpdateScreenProps> = ({
           </TouchableOpacity>
         ) : isError ? (
           <TouchableOpacity
-            style={styles.primaryButton}
+            style={[styles.primaryButton, { backgroundColor: theme.brand }]}
             onPress={onRetry}
             activeOpacity={0.85}
             accessibilityRole="button"
@@ -162,13 +238,23 @@ const AppUpdateScreen: React.FC<AppUpdateScreenProps> = ({
             <Text style={styles.primaryButtonText}>Retry download</Text>
           </TouchableOpacity>
         ) : isBusy ? (
-          <View style={styles.busyButton}>
-            <ActivityIndicator size="small" color={ACCENT} />
-            <Text style={styles.busyButtonText}>{busyText}</Text>
+          <View
+            style={[
+              styles.busyButton,
+              {
+                backgroundColor: theme.surfaceContainerLow,
+                borderColor: theme.outlineVariant,
+              },
+            ]}
+          >
+            <ActivityIndicator size="small" color={theme.brand} />
+            <Text style={[styles.busyButtonText, { color: theme.onSurface }]}>
+              {busyText}
+            </Text>
           </View>
         ) : (
           <TouchableOpacity
-            style={styles.primaryButton}
+            style={[styles.primaryButton, { backgroundColor: theme.brand }]}
             onPress={onInstall}
             activeOpacity={0.85}
             accessibilityRole="button"
@@ -184,15 +270,11 @@ const AppUpdateScreen: React.FC<AppUpdateScreenProps> = ({
         )}
       </ScrollView>
 
-      {/* Mandatory notice + home indicator */}
       <View style={styles.footer}>
-        <Text style={styles.footerNotice}>
-          This update cannot be skipped. The app will stay on this screen until
-          the new version is installed.
+        <Text style={[styles.footerNotice, { color: theme.onSurfaceVariant }]}>
+          This update cannot be skipped. The app stays on this screen until the
+          new version is installed.
         </Text>
-        <View style={styles.homeIndicator}>
-          <View style={styles.homeIndicatorBar} />
-        </View>
       </View>
     </SafeAreaView>
   );
@@ -206,7 +288,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 1000,
-    backgroundColor: '#FCF9F2',
   },
   content: {
     flexGrow: 1,
@@ -215,33 +296,29 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   heroBadge: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: SURFACE,
+    width: 76,
+    height: 76,
+    borderRadius: 38,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginBottom: 24,
+    marginBottom: 22,
   },
   headline: {
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: 28,
     paddingHorizontal: 8,
   },
   title: {
     fontSize: 30,
     fontWeight: '700',
-    color: TEXT_PRIMARY,
     letterSpacing: -0.6,
     lineHeight: 36,
   },
   subtitle: {
     fontSize: 15,
     lineHeight: 22,
-    color: TEXT_SECONDARY,
     textAlign: 'center',
     marginTop: 10,
     maxWidth: 310,
@@ -249,62 +326,56 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#DED3BC',
-    backgroundColor: SURFACE,
     padding: 20,
-    marginBottom: 28,
-  },
-  versionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 14,
+    marginBottom: 24,
   },
   cardLabel: {
     fontSize: 11,
     fontWeight: '600',
     letterSpacing: 1,
-    color: LABEL_MUTED,
-    textTransform: 'uppercase',
+  },
+  versionRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 10,
+    marginTop: 4,
+    marginBottom: 14,
   },
   version: {
-    fontSize: 18,
+    fontSize: 26,
     fontWeight: '700',
-    color: TEXT_PRIMARY,
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
+  },
+  versionFrom: {
+    fontSize: 13,
+    fontWeight: '500',
   },
   divider: {
-    height: 1,
-    backgroundColor: '#DED3BC',
+    height: StyleSheet.hairlineWidth,
     marginBottom: 14,
   },
   notes: {
     fontSize: 13.5,
     lineHeight: 21,
-    color: TEXT_SECONDARY,
     marginTop: 8,
   },
   progressBlock: {
     paddingHorizontal: 4,
-    marginBottom: 24,
+    marginBottom: 22,
   },
   progressTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#ECE2C7',
     borderWidth: 1,
-    borderColor: '#DED3BC',
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: ACCENT,
   },
   progressLabel: {
     fontSize: 12,
     fontWeight: '500',
-    color: LABEL_MUTED,
     textAlign: 'center',
     marginTop: 10,
     letterSpacing: 0.3,
@@ -312,36 +383,30 @@ const styles = StyleSheet.create({
   notice: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#DED3BC',
-    backgroundColor: SURFACE,
     padding: 20,
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 22,
   },
   noticeTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: TEXT_PRIMARY,
     textAlign: 'center',
-    marginTop: 12,
+    marginTop: 10,
   },
   noticeBody: {
     fontSize: 13,
     lineHeight: 19,
-    color: TEXT_SECONDARY,
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: 6,
   },
   errorText: {
     fontSize: 13,
-    color: '#BA1A1A',
     textAlign: 'center',
     marginBottom: 16,
   },
   primaryButton: {
     height: 52,
     borderRadius: 12,
-    backgroundColor: ACCENT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -359,8 +424,6 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#DED3BC',
-    backgroundColor: SURFACE_ELEVATED,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -369,30 +432,19 @@ const styles = StyleSheet.create({
   busyButtonText: {
     fontSize: 15,
     fontWeight: '500',
-    color: TEXT_PRIMARY,
     letterSpacing: -0.2,
   },
   footer: {
+    paddingHorizontal: 24,
     paddingTop: 8,
-    paddingBottom: 4,
+    paddingBottom: 12,
   },
   footerNotice: {
     fontSize: 12,
     lineHeight: 18,
-    color: LABEL_MUTED,
     textAlign: 'center',
     maxWidth: 340,
     alignSelf: 'center',
-    marginBottom: 20,
-  },
-  homeIndicator: {
-    alignItems: 'center',
-  },
-  homeIndicatorBar: {
-    width: 144,
-    height: 4.5,
-    borderRadius: 2.25,
-    backgroundColor: 'rgba(37, 24, 24, 0.25)',
   },
 });
 

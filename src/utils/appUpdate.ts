@@ -78,9 +78,60 @@ export function resolveUpdateVersion(
   return normalizeTagName(tagVersion);
 }
 
+const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** True when the asset file name contains this exact version (1.0.9, not 1.0.90). */
+function assetMatchesVersion(name: string, version: string): boolean {
+  const normalized = normalizeTagName(version);
+  if (!normalized) return false;
+  const pattern = new RegExp(
+    `(^|[^0-9])v?${escapeRegExp(normalized)}([^0-9]|$)`,
+    'i',
+  );
+  return pattern.test(name);
+}
+
+/**
+ * Picks the most installable APK from a release.
+ *
+ * A version match beats everything: older releases accumulated stale APK
+ * assets, and downloading one of those would either install an older build or
+ * be rejected as a downgrade. Within the matching assets a universal APK is
+ * preferred (works on every device), then arm64, then the remaining ABIs.
+ * Debug APKs always lose to a release APK because they do not bundle JS and
+ * show the red "Unable to load script" screen when installed standalone.
+ */
+function pickBestApk(
+  assets: AppReleaseAsset[],
+  version: string,
+): AppReleaseAsset | null {
+  if (assets.length === 0) return null;
+
+  const score = (asset: AppReleaseAsset): number => {
+    const name = asset.name.toLowerCase();
+    let value = 0;
+
+    if (assetMatchesVersion(asset.name, version)) value += 100;
+
+    if (name.includes('universal')) value += 40;
+    else if (name.includes('arm64-v8a')) value += 30;
+    else if (name.includes('armeabi-v7a')) value += 20;
+    else if (name.includes('x86_64')) value += 10;
+    else if (name.includes('x86')) value += 5;
+
+    if (/debug/i.test(name)) value -= 200;
+
+    return value;
+  };
+
+  return assets.reduce((best, candidate) =>
+    score(candidate) > score(best) ? candidate : best,
+  );
+}
+
 /**
  * Converts a GitHub "latest release" response into the shape used by the app.
- * Prefers a debug APK asset when one exists, otherwise uses the first APK asset.
  * Returns null when the response is not a usable release.
  */
 export function parseReleaseResponse(json: unknown): AppRelease | null {
@@ -115,14 +166,13 @@ export function parseReleaseResponse(json: unknown): AppRelease | null {
     });
   }
 
-  const apk =
-    apkAssets.find(asset => /debug/i.test(asset.name)) ?? apkAssets[0] ?? null;
+  const version = normalizeTagName(release.tag_name);
 
   return {
     tag: release.tag_name,
-    version: normalizeTagName(release.tag_name),
+    version,
     notes: isString(release.body) ? release.body : '',
     publishedAt: isString(release.published_at) ? release.published_at : '',
-    apk,
+    apk: pickBestApk(apkAssets, version),
   };
 }

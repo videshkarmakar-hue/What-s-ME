@@ -15,6 +15,26 @@ new version is installed.
    "A direct download isn't available for this release." It never opens GitHub.
 5. Back button is consumed; there is no close or skip control.
 
+### Which APK is downloaded
+
+The release asset whose file name contains the release version wins. Within
+those, a universal APK is preferred, then arm64-v8a, then the other ABIs. Debug
+APKs rank last because they do not bundle JS and only show the red
+"Unable to load script" screen when installed standalone.
+
+### Version comparison
+
+`versionName` decides whether an update exists. `versionCode` only breaks ties
+for re-published builds of the same version. The universal APK gets the version
+code `base * 10 + 9` (the highest ABI digit) so Android accepts it over an older
+per-ABI install.
+
+## App Update settings section
+
+`src/components/AppUpdateSection.tsx` adds a minimal "App Update" section in
+Settings. It shows the installed version, the last check result and a
+"Check for updates" action that runs the same mandatory in-app flow.
+
 ## Automatic publishing
 
 `.github/workflows/release-apk.yml` runs on every push to `main`:
@@ -41,7 +61,8 @@ The OpenCode agent definition is `.opencode/agents/apk-export-releaser.md`.
 
 ## Files
 
-- `src/components/AppUpdateGate.tsx` — lifecycle and mandatory gate
+- `src/context/AppUpdateContext.tsx` — lifecycle, mandatory gate, settings state
+- `src/components/AppUpdateSection.tsx` — minimalist settings section
 - `src/screens/AppUpdateScreen.tsx` — non-closable UI
 - `src/services/appUpdate.ts` — GitHub API, download, install
 - `src/utils/appUpdate.ts` — pure parsing/version helpers

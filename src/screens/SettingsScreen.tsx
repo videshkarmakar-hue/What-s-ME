@@ -23,6 +23,7 @@ import { useFeedback } from '../context/FeedbackContext';
 import { useTheme } from '../context/ThemeContext';
 import AppInfoScreen from './AppInfoScreen';
 import DeveloperCreditScreen from './DeveloperCreditScreen';
+import AppUpdateSection from '../components/AppUpdateSection';
 
 interface SettingsScreenProps {
   onClose?: () => void;
@@ -207,6 +208,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose: _onClose, onHe
               <MaterialIcon name="chevron-right" size={20} color={SECONDARY} />
             </TouchableOpacity>
           </View>
+
+          <Text style={[styles.sectionTitle, { color: SECONDARY }]}>App Update</Text>
+          <AppUpdateSection />
 
           <Text style={[styles.sectionTitle, { color: SECONDARY }]}>App Info</Text>
           <View style={[styles.group, { backgroundColor: CARD, borderColor: SEPARATOR }]}>

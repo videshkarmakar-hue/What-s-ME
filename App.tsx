@@ -32,7 +32,7 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
 import { FeedbackProvider } from './src/context/FeedbackContext';
-import AppUpdateGate from './src/components/AppUpdateGate';
+import AppUpdateProvider from './src/context/AppUpdateContext';
 
 type TabType = 'status' | 'saved' | 'settings';
 type MediaType = 'images' | 'videos';
@@ -52,9 +52,9 @@ function App() {
       <ThemeProvider>
         <LanguageProvider>
           <FeedbackProvider>
-            <AppUpdateGate>
+            <AppUpdateProvider>
               <AppContent />
-            </AppUpdateGate>
+            </AppUpdateProvider>
           </FeedbackProvider>
         </LanguageProvider>
       </ThemeProvider>

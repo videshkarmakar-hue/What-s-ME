@@ -12,13 +12,29 @@ Runtime flow:
   APK with `-PreleaseUniversalApk=true`, and publishes a GitHub Release with
   the APK asset to `videshkarmakar-hue/What-s-ME/releases`.
 - `scripts/bump-version.mjs` is the single place that updates version strings.
-- In the app, `src/components/AppUpdateGate.tsx` checks the GitHub Releases API
-  on launch and on foreground resume, then downloads the APK in-app and opens
-  the Android installer through `src/services/appUpdate.ts` and the native
+- `src/context/AppUpdateContext.tsx` is the single source of truth. It checks
+  the GitHub Releases API on launch and on foreground resume, downloads the
+  matching APK in-app, verifies its embedded version, and opens the Android
+  installer through `src/services/appUpdate.ts` and the native
   `AppUpdateModule`.
+- `src/utils/appUpdate.ts` picks the APK asset: the asset matching the release
+  version wins, then universal, then arm64, then the other ABIs. Debug APKs are
+  last because they do not bundle JS and fail standalone.
 - `src/screens/AppUpdateScreen.tsx` is mandatory: no close, no skip, back is
   consumed. It never opens GitHub. If a release has no APK asset it shows an
   in-app "direct download isn't available" message instead.
+- `src/components/AppUpdateSection.tsx` is the minimalist settings section. It
+  shows the installed version, the last check result, and a "Check for updates"
+  action that runs the same flow.
+
+Version rules:
+
+- `versionName` decides whether an update exists; `versionCode` only breaks
+  ties for re-published builds of the same version.
+- `android/app/build.gradle` gives the universal APK the version code
+  `base * 10 + 9`, the highest digit, so Android accepts it over an older
+  per-ABI install.
 
 When changing this flow: keep every version reference in sync, never add a
-GitHub link to the update screen, and verify with `npx tsc --noEmit` and `npx jest`.
+GitHub link to the update screen, and verify with `npx tsc --noEmit` and
+`npx jest`.
