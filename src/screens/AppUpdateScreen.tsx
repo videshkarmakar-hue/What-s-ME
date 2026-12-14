@@ -204,9 +204,11 @@ const AppUpdateScreen: React.FC<AppUpdateScreenProps> = ({
                 <Text
                   style={[styles.progressBytes, { color: theme.onSurface }]}
                 >
-                  {isAvailable || !downloadedLabel
+                  {isAvailable
                     ? `${totalLabel || 'APK'} download`
-                    : `${downloadedLabel} / ${totalLabel}`}
+                    : `${downloadedLabel || '0 MB'} / ${
+                        totalLabel || 'APK'
+                      }`}
                 </Text>
                 <Text style={[styles.progressPercent, { color: theme.brand }]}>
                   {`${clampedProgress}%`}
