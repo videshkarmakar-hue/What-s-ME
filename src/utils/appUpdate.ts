@@ -95,18 +95,22 @@ function assetMatchesVersion(name: string, version: string): boolean {
 /**
  * Picks the most installable APK from a release.
  *
+ * Debug APKs are excluded: they do not bundle JS and only show the red
+ * "Unable to load script" screen when installed standalone, which is the exact
+ * failure this updater exists to avoid. A release with only debug assets is
+ * treated as having no direct download.
+ *
  * A version match beats everything: older releases accumulated stale APK
  * assets, and downloading one of those would either install an older build or
  * be rejected as a downgrade. Within the matching assets a universal APK is
  * preferred (works on every device), then arm64, then the remaining ABIs.
- * Debug APKs always lose to a release APK because they do not bundle JS and
- * show the red "Unable to load script" screen when installed standalone.
  */
 function pickBestApk(
   assets: AppReleaseAsset[],
   version: string,
 ): AppReleaseAsset | null {
-  if (assets.length === 0) return null;
+  const installable = assets.filter(asset => !/debug/i.test(asset.name));
+  if (installable.length === 0) return null;
 
   const score = (asset: AppReleaseAsset): number => {
     const name = asset.name.toLowerCase();
@@ -120,12 +124,10 @@ function pickBestApk(
     else if (name.includes('x86_64')) value += 10;
     else if (name.includes('x86')) value += 5;
 
-    if (/debug/i.test(name)) value -= 200;
-
     return value;
   };
 
-  return assets.reduce((best, candidate) =>
+  return installable.reduce((best, candidate) =>
     score(candidate) > score(best) ? candidate : best,
   );
 }

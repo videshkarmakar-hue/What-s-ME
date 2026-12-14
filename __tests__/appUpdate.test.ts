@@ -60,7 +60,7 @@ describe('GitHub release parsing', () => {
     expect(release?.apk?.url).toBe(asset.browser_download_url);
   });
 
-  it('prefers the release APK over a debug APK', () => {
+  it('never selects a debug APK', () => {
     const release = parseReleaseResponse({
       tag_name: 'v1.0.3',
       assets: [
@@ -69,6 +69,14 @@ describe('GitHub release parsing', () => {
       ],
     });
     expect(release?.apk?.name).toBe(asset.name);
+  });
+
+  it('reports no direct APK when a release only has debug APKs', () => {
+    const release = parseReleaseResponse({
+      tag_name: 'v1.0.3',
+      assets: [{ ...asset, name: 'What-s-ME-v1.0.3-debug.apk' }],
+    });
+    expect(release?.apk).toBeNull();
   });
 
   it('ignores stale APK assets from older releases', () => {

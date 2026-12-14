@@ -19,7 +19,7 @@ Runtime flow:
   `AppUpdateModule`.
 - `src/utils/appUpdate.ts` picks the APK asset: the asset matching the release
   version wins, then universal, then arm64, then the other ABIs. Debug APKs are
-  last because they do not bundle JS and fail standalone.
+  never installed because they do not bundle JS and fail standalone.
 - `src/screens/AppUpdateScreen.tsx` is mandatory: no close, no skip, back is
   consumed. It never opens GitHub. If a release has no APK asset it shows an
   in-app "direct download isn't available" message instead.

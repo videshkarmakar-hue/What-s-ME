@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppState, AppStateStatus } from 'react-native';
+import { AppState, AppStateStatus, Modal } from 'react-native';
 import AppUpdateScreen, { AppUpdatePhase } from '../screens/AppUpdateScreen';
 import {
   deleteDownloadedApk,
@@ -304,16 +304,24 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
     <AppUpdateContext.Provider value={value}>
       {children}
       {release && (
-        <AppUpdateScreen
-          release={release}
-          currentVersion={currentVersion}
-          phase={phase}
-          progress={progress}
-          error={error}
-          onInstall={handleInstall}
-          onRetry={handleRetry}
-          onRecheck={handleRecheck}
-        />
+        <Modal
+          visible
+          animationType="fade"
+          presentationStyle="overFullScreen"
+          statusBarTranslucent
+          onRequestClose={() => undefined}
+        >
+          <AppUpdateScreen
+            release={release}
+            currentVersion={currentVersion}
+            phase={phase}
+            progress={progress}
+            error={error}
+            onInstall={handleInstall}
+            onRetry={handleRetry}
+            onRecheck={handleRecheck}
+          />
+        </Modal>
       )}
     </AppUpdateContext.Provider>
   );

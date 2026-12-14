@@ -19,8 +19,9 @@ new version is installed.
 
 The release asset whose file name contains the release version wins. Within
 those, a universal APK is preferred, then arm64-v8a, then the other ABIs. Debug
-APKs rank last because they do not bundle JS and only show the red
-"Unable to load script" screen when installed standalone.
+APKs are never installed: they do not bundle JS and only show the red
+"Unable to load script" screen. A release with only debug APKs is treated as
+having no direct download.
 
 ### Version comparison
 
