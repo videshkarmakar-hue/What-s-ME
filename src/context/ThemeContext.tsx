@@ -16,6 +16,19 @@ interface Theme {
   surfaceVariant: string;
   primary: string;
   primaryDark: string;
+  /** Strong brand color (burgundy) used for active fills in both modes. */
+  brand: string;
+  onBrand: string;
+  primaryContainer: string;
+  onPrimaryContainer: string;
+  surfaceContainerLowest: string;
+  surfaceContainerLow: string;
+  surfaceContainer: string;
+  surfaceContainerHigh: string;
+  outlineVariant: string;
+  onSurfaceVariant: string;
+  onSurface: string;
+  scrim: string;
   text: string;
   textSecondary: string;
   border: string;
@@ -29,38 +42,62 @@ interface Theme {
 }
 
 const lightTheme: Theme = {
-  background: '#F7F8FA',
-  surface: '#FFFFFF',
-  surfaceVariant: '#E8F6EF',
-  primary: '#17C066',
-  primaryDark: '#129854',
-  text: '#1A1A1A',
-  textSecondary: '#4B5563',
-  border: '#E5E5E5',
-  success: '#17C066',
-  error: '#DC2626',
+  background: '#FCF9F2',
+  surface: '#FCF9F2',
+  surfaceVariant: '#F9F3E4',
+  primary: '#7F011F',
+  primaryDark: '#40000B',
+  brand: '#7F011F',
+  onBrand: '#FFFFFF',
+  primaryContainer: '#F5EBD0',
+  onPrimaryContainer: '#40000B',
+  surfaceContainerLowest: '#FFFFFF',
+  surfaceContainerLow: '#F9F3E4',
+  surfaceContainer: '#F5EBD0',
+  surfaceContainerHigh: '#ECE2C7',
+  outlineVariant: '#DED3BC',
+  onSurfaceVariant: '#5C4D48',
+  onSurface: '#251818',
+  scrim: '#251818',
+  text: '#251818',
+  textSecondary: '#5C4D48',
+  border: '#DED3BC',
+  success: '#1B6E47',
+  error: '#BA1A1A',
   warning: '#F59E0B',
   card: '#FFFFFF',
-  shadow: 'rgba(17, 32, 23, 0.08)',
-  modalBackground: 'rgba(26, 26, 26, 0.9)',
-  overlay: 'rgba(26, 26, 26, 0.35)',
+  shadow: 'rgba(37, 24, 24, 0.08)',
+  modalBackground: 'rgba(37, 24, 24, 0.9)',
+  overlay: 'rgba(37, 24, 24, 0.35)',
 };
 
 const darkTheme: Theme = {
-  background: '#0F1A16',
-  surface: '#162420',
-  surfaceVariant: '#162420',
-  primary: '#10B981',
-  primaryDark: '#059669',
-  text: '#F1F5F3',
-  textSecondary: '#B7CDC4',
-  border: 'rgba(255, 255, 255, 0.08)',
-  success: '#10B981',
-  error: '#EF4444',
+  background: '#1C1414',
+  surface: '#1C1414',
+  surfaceVariant: '#241B1B',
+  primary: '#FFB3B4',
+  primaryDark: '#680017',
+  brand: '#7F011F',
+  onBrand: '#FFFFFF',
+  primaryContainer: '#7F011F',
+  onPrimaryContainer: '#FFEDEC',
+  surfaceContainerLowest: '#150E0E',
+  surfaceContainerLow: '#241B1B',
+  surfaceContainer: '#2D2222',
+  surfaceContainerHigh: '#382C2B',
+  outlineVariant: '#4C3E3D',
+  onSurfaceVariant: '#CFC6AC',
+  onSurface: '#F5EBD0',
+  scrim: '#000000',
+  text: '#F5EBD0',
+  textSecondary: '#CFC6AC',
+  border: '#4C3E3D',
+  success: '#1B6E47',
+  error: '#FFB4AB',
   warning: '#F59E0B',
-  card: '#162420',
+  card: '#241B1B',
   shadow: 'rgba(0, 0, 0, 0.5)',
-  modalBackground: 'rgba(0, 0, 0, 0.8)',
+  modalBackground: 'rgba(0, 0, 0, 0.85)',
   overlay: 'rgba(0, 0, 0, 0.7)',
 };
 

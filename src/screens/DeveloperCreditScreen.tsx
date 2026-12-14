@@ -14,12 +14,11 @@ import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 const PHOTO_URL =
   'https://cdn.phototourl.com/member/2026-11-17-5a49e987-e682-44a4-be07-82fb958b4929.png';
 
-const BG = '#0F1A16';
-const CARD = '#162420';
-const TEXT = '#F1F5F3';
-const SECONDARY = '#B7CDC4';
-const SEPARATOR = 'rgba(255, 255, 255, 0.08)';
-const ACCENT = '#00A884';
+const BG = '#FCF9F2';
+const CARD = '#F9F3E4';
+const TEXT = '#251818';
+const SECONDARY = '#5C4D48';
+const SEPARATOR = '#DED3BC';
 
 interface DeveloperCreditScreenProps {
   onClose: () => void;
@@ -221,7 +220,7 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    backgroundColor: '#1A332A',
+    backgroundColor: '#F5EBD0',
   },
   name: {
     fontSize: 21,

@@ -15,25 +15,28 @@ import {
 } from 'react-native';
 import * as RNLocalize from 'react-native-localize';
 import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import LinearGradient from 'react-native-linear-gradient';
 import { getDefaultDialCode } from '../utils/countryDialCodes';
 import { LanguageCode, useLanguage } from '../context/LanguageContext';
 import { useFeedback } from '../context/FeedbackContext';
+import { useTheme } from '../context/ThemeContext';
 import AppInfoScreen from './AppInfoScreen';
 import DeveloperCreditScreen from './DeveloperCreditScreen';
 
 interface SettingsScreenProps {
-  onClose: () => void;
+  onClose?: () => void;
+  onHelpPress?: () => void;
 }
 
-const BG = '#0F1A16';
-const CARD = '#162420';
-const TEXT = '#F1F5F3';
-const SECONDARY = '#B7CDC4';
-const SEPARATOR = 'rgba(255, 255, 255, 0.08)';
-const ACCENT = '#00A884';
-const GREEN = '#25D366';
-
-const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
+const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose: _onClose, onHelpPress }) => {
+  const { theme, isDark } = useTheme();
+  const BG = theme.background;
+  const CARD = theme.surfaceContainerLowest;
+  const TEXT = theme.onSurface;
+  const SECONDARY = theme.onSurfaceVariant;
+  const SEPARATOR = theme.outlineVariant;
+  const ACCENT = theme.brand;
   const { language, setLanguage, t, options } = useLanguage();
   const { showMessage } = useFeedback();
 
@@ -105,22 +108,32 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
   );
 
   return (
-    <View style={styles.screen}>
-      <StatusBar barStyle="light-content" backgroundColor={BG} />
+    <View style={[styles.screen, { backgroundColor: BG }]}>
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={BG}
+      />
 
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: SEPARATOR, backgroundColor: BG }]}>
+        <Text style={[styles.headerTitle, { color: TEXT }]}>
+          {t('settings.title')}
+        </Text>
         <TouchableOpacity
-          style={styles.backButton}
-          onPress={onClose}
+          style={[
+            styles.headerHelpButton,
+            {
+              backgroundColor: theme.surfaceContainerLow,
+              borderColor: SEPARATOR,
+            },
+          ]}
+          onPress={onHelpPress}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel="Help"
         >
-          <MaterialIcon name="arrow-back" size={20} color={TEXT} />
+          <MaterialIcons name="help-outline" size={18} color={SECONDARY} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('settings.title')}</Text>
-        <View style={styles.headerSpacer} />
       </View>
 
       <KeyboardAvoidingView
@@ -129,19 +142,42 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
       >
         <ScrollView contentContainerStyle={styles.content}>
           {/* Profile card */}
-          <View style={styles.profileCard}>
-            <View style={styles.avatar}>
-              <MaterialIcon name="whatsapp" size={26} color={GREEN} />
-            </View>
+          <View
+            style={[
+              styles.profileCard,
+              {
+                backgroundColor: theme.primaryContainer,
+                borderColor: SEPARATOR,
+              },
+            ]}
+          >
+            <LinearGradient
+              colors={[theme.primaryContainer, theme.brand]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.avatar}
+            >
+              <MaterialIcons
+                name="bolt"
+                size={24}
+                color={theme.onBrand}
+              />
+            </LinearGradient>
             <View style={styles.profileText}>
-              <Text style={styles.profileName}>What&apos;s ME</Text>
-              <Text style={styles.profileSubtitle}>Status saver</Text>
+              <Text
+                style={[styles.profileName, { color: theme.onPrimaryContainer }]}
+              >
+                What&apos;s ME
+              </Text>
+              <Text style={[styles.profileSubtitle, { color: SECONDARY }]}>
+                Status saver
+              </Text>
             </View>
           </View>
 
           {/* General */}
-          <Text style={styles.sectionTitle}>General</Text>
-          <View style={styles.group}>
+          <Text style={[styles.sectionTitle, { color: SECONDARY }]}>General</Text>
+          <View style={[styles.group, { backgroundColor: CARD, borderColor: SEPARATOR }]}>
             <TouchableOpacity
               style={styles.row}
               onPress={() => setDirectMessageVisible(true)}
@@ -149,12 +185,12 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
               accessibilityRole="button"
             >
               <View style={styles.rowIcon}>
-                <MaterialIcon name="message" size={19} color={TEXT} />
+                <MaterialIcons name="chat-bubble-outline" size={20} color={theme.brand} />
               </View>
-              <Text style={styles.rowLabel}>
+              <Text style={[styles.rowLabel, { color: TEXT }]}>
                 {t('settings.directMessageButton')}
               </Text>
-              <MaterialIcon name="chevron-right" size={18} color={SECONDARY} />
+              <MaterialIcon name="chevron-right" size={20} color={SECONDARY} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -164,16 +200,16 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
               accessibilityRole="button"
             >
               <View style={styles.rowIcon}>
-                <MaterialIcon name="translate" size={19} color={TEXT} />
+                <MaterialIcons name="translate" size={20} color={theme.brand} />
               </View>
-              <Text style={styles.rowLabel}>Language</Text>
-              <Text style={styles.rowValue}>{selectedLanguageOption.label}</Text>
-              <MaterialIcon name="chevron-right" size={18} color={SECONDARY} />
+              <Text style={[styles.rowLabel, { color: TEXT }]}>Language</Text>
+              <Text style={[styles.rowValue, { color: SECONDARY }]}>{selectedLanguageOption.label}</Text>
+              <MaterialIcon name="chevron-right" size={20} color={SECONDARY} />
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.sectionTitle}>App Info</Text>
-          <View style={styles.group}>
+          <Text style={[styles.sectionTitle, { color: SECONDARY }]}>App Info</Text>
+          <View style={[styles.group, { backgroundColor: CARD, borderColor: SEPARATOR }]}>
             <TouchableOpacity
               style={styles.rowLast}
               onPress={() => setAppInfoVisible(true)}
@@ -181,15 +217,15 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
               accessibilityRole="button"
             >
               <View style={styles.rowIcon}>
-                <MaterialIcon name="information" size={19} color={TEXT} />
+                <MaterialIcons name="info-outline" size={20} color={theme.brand} />
               </View>
-              <Text style={styles.rowLabel}>App Info</Text>
-              <MaterialIcon name="chevron-right" size={18} color={SECONDARY} />
+              <Text style={[styles.rowLabel, { color: TEXT }]}>App Info</Text>
+              <MaterialIcon name="chevron-right" size={20} color={SECONDARY} />
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.sectionTitle}>Developer Credit</Text>
-          <View style={styles.group}>
+          <Text style={[styles.sectionTitle, { color: SECONDARY }]}>Developer Credit</Text>
+          <View style={[styles.group, { backgroundColor: CARD, borderColor: SEPARATOR }]}>
             <TouchableOpacity
               style={styles.rowLast}
               onPress={() => setDeveloperCreditVisible(true)}
@@ -197,14 +233,16 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
               accessibilityRole="button"
             >
               <View style={styles.rowIcon}>
-                <MaterialIcon name="account" size={19} color={TEXT} />
+                <MaterialIcons name="person-outline" size={20} color={theme.brand} />
               </View>
-              <Text style={styles.rowLabel}>Developer Credit</Text>
-              <MaterialIcon name="chevron-right" size={18} color={SECONDARY} />
+              <Text style={[styles.rowLabel, { color: TEXT }]}>Developer Credit</Text>
+              <MaterialIcon name="chevron-right" size={20} color={SECONDARY} />
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.version}>{t('settings.versionLabel')}</Text>
+          <Text style={[styles.version, { color: SECONDARY }]}>
+            {t('settings.versionLabel')}
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -218,10 +256,10 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
         <TouchableWithoutFeedback
           onPress={() => setLanguageModalVisible(false)}
         >
-          <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBackdrop, { backgroundColor: theme.modalBackground }]}>
             <TouchableWithoutFeedback>
-              <View style={styles.modalCard}>
-                <Text style={styles.modalTitle}>
+              <View style={[styles.modalCard, { backgroundColor: CARD, borderColor: SEPARATOR }]}>
+                <Text style={[styles.modalTitle, { color: TEXT }]}>
                   {t('settings.languageModalTitle')}
                 </Text>
                 {options.map(option => {
@@ -229,11 +267,11 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
                   return (
                     <TouchableOpacity
                       key={option.code}
-                      style={styles.modalOption}
+                      style={[styles.modalOption, { borderBottomColor: SEPARATOR }]}
                       onPress={() => handleLanguageSelect(option.code)}
                       activeOpacity={0.7}
                     >
-                      <Text style={styles.modalOptionText}>{option.label}</Text>
+                      <Text style={[styles.modalOptionText, { color: TEXT }]}>{option.label}</Text>
                       {isSelected && (
                         <MaterialIcon name="check" size={18} color={ACCENT} />
                       )}
@@ -256,15 +294,15 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
         <TouchableWithoutFeedback
           onPress={() => setDirectMessageVisible(false)}
         >
-          <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBackdrop, { backgroundColor: theme.modalBackground }]}>
             <TouchableWithoutFeedback>
-              <View style={styles.modalCard}>
-                <Text style={styles.modalTitle}>
+              <View style={[styles.modalCard, { backgroundColor: CARD, borderColor: SEPARATOR }]}>
+                <Text style={[styles.modalTitle, { color: TEXT }]}>
                   {t('settings.directMessageCardSubtitle')}
                 </Text>
                 <View style={styles.phoneRow}>
                   <TextInput
-                    style={styles.countryInput}
+                    style={[styles.countryInput, { backgroundColor: BG, borderColor: SEPARATOR, color: TEXT }]}
                     value={countryCode}
                     onChangeText={handleCountryCodeChange}
                     placeholder="+00"
@@ -273,7 +311,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
                     maxLength={6}
                   />
                   <TextInput
-                    style={styles.numberInput}
+                    style={[styles.numberInput, { backgroundColor: BG, borderColor: SEPARATOR, color: TEXT }]}
                     value={dmPhone}
                     onChangeText={handlePhoneNumberChange}
                     placeholder={t('settings.directMessageNumberPlaceholder')}
@@ -283,7 +321,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
                   />
                 </View>
                 <TextInput
-                  style={styles.messageInput}
+                  style={[styles.messageInput, { backgroundColor: BG, borderColor: SEPARATOR, color: TEXT }]}
                   value={dmMessage}
                   onChangeText={setDmMessage}
                   placeholder={t('settings.directMessageMessagePlaceholder')}
@@ -293,7 +331,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
                   textAlignVertical="top"
                 />
                 <TouchableOpacity
-                  style={styles.modalAction}
+                  style={[styles.modalAction, { backgroundColor: theme.brand }]}
                   onPress={handleDirectMessage}
                   activeOpacity={0.8}
                 >
@@ -335,57 +373,52 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: '#FCF9F2',
   },
   header: {
-    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: SEPARATOR,
-    backgroundColor: BG,
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
   },
-  backButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'flex-start',
+  headerHelpButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: TEXT,
-    letterSpacing: -0.3,
-  },
-  headerSpacer: {
-    width: 32,
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '800',
+    letterSpacing: -0.25,
   },
   grow: {
     flex: 1,
   },
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingHorizontal: 24,
+    paddingTop: 24,
     paddingBottom: 32,
+    gap: 24,
   },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    backgroundColor: CARD,
-    borderRadius: 14,
+    gap: 16,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: SEPARATOR,
     padding: 16,
-    marginBottom: 28,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#1A332A',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -393,44 +426,42 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   profileName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: TEXT,
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '700',
   },
   profileSubtitle: {
-    fontSize: 13,
-    color: SECONDARY,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
     marginTop: 2,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: SECONDARY,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    textTransform: 'uppercase',
     marginLeft: 4,
-    marginBottom: 8,
   },
   group: {
-    backgroundColor: CARD,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: SEPARATOR,
     overflow: 'hidden',
+    marginTop: 8,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: SEPARATOR,
+    paddingVertical: 16,
   },
   rowLast: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
   },
   rowIcon: {
     width: 24,
@@ -439,19 +470,21 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     flex: 1,
-    fontSize: 15,
-    color: TEXT,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '700',
   },
   rowValue: {
-    fontSize: 15,
-    color: SECONDARY,
-    marginRight: 6,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
+    marginRight: 8,
   },
   version: {
     textAlign: 'center',
     fontSize: 12,
-    color: SECONDARY,
-    marginTop: 32,
+    fontWeight: '600',
+    marginTop: 8,
   },
   modalBackdrop: {
     flex: 1,
@@ -464,15 +497,14 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 340,
     borderRadius: 16,
-    backgroundColor: CARD,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: SEPARATOR,
+    borderColor: '#DED3BC',
     padding: 20,
   },
   modalTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: TEXT,
     marginBottom: 16,
     textAlign: 'center',
   },
@@ -482,11 +514,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: SEPARATOR,
+    borderBottomColor: '#DED3BC',
   },
   modalOptionText: {
     fontSize: 15,
-    color: TEXT,
   },
   phoneRow: {
     flexDirection: 'row',
@@ -497,38 +528,35 @@ const styles = StyleSheet.create({
     width: 84,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: SEPARATOR,
-    backgroundColor: BG,
+    borderColor: '#DED3BC',
+    backgroundColor: '#FCF9F2',
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
-    color: TEXT,
   },
   numberInput: {
     flex: 1,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: SEPARATOR,
-    backgroundColor: BG,
+    borderColor: '#DED3BC',
+    backgroundColor: '#FCF9F2',
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
-    color: TEXT,
   },
   messageInput: {
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: SEPARATOR,
-    backgroundColor: BG,
+    borderColor: '#DED3BC',
+    backgroundColor: '#FCF9F2',
     padding: 12,
     fontSize: 15,
-    color: TEXT,
     minHeight: 80,
   },
   modalAction: {
     marginTop: 16,
     borderRadius: 10,
-    backgroundColor: ACCENT,
+    backgroundColor: '#7F011F',
     paddingVertical: 12,
     alignItems: 'center',
   },

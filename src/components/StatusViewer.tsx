@@ -779,7 +779,7 @@ const StatusViewerContent: React.FC<StatusViewerContentProps> = ({
           onPress={handleRepost}
           activeOpacity={0.85}
         >
-          <MaterialCommunityIcon name="whatsapp" size={22} color="#0B4D2B" />
+          <MaterialCommunityIcon name="whatsapp" size={22} color="#FFFFFF" />
           <Text style={styles.primaryBubbleLabel} numberOfLines={1}>
             Repost
           </Text>
@@ -980,9 +980,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderRadius: 999,
-    backgroundColor: 'rgba(37, 211, 102, 0.2)',
+    backgroundColor: '#7F011F',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(37, 211, 102, 0.5)',
+    borderColor: '#7F011F',
   },
   primaryBubbleLabel: {
     color: '#FFFFFF',

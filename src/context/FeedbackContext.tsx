@@ -172,10 +172,10 @@ interface FeedbackToastProps {
 }
 
 const TYPE_STYLES: Record<FeedbackType, { icon: string; accent: string }> = {
-  info: { icon: 'information-outline', accent: '#4E8DFF' },
-  success: { icon: 'check-circle-outline', accent: '#2ECC71' },
-  warning: { icon: 'alert-circle-outline', accent: '#F2C94C' },
-  error: { icon: 'close-circle-outline', accent: '#FF6B6B' },
+  info: { icon: 'information-outline', accent: '#7F011F' },
+  success: { icon: 'check-circle-outline', accent: '#1B6E47' },
+  warning: { icon: 'alert-circle-outline', accent: '#B45309' },
+  error: { icon: 'close-circle-outline', accent: '#BA1A1A' },
 };
 
 const FeedbackToast: React.FC<FeedbackToastProps> = ({
@@ -254,13 +254,13 @@ const FeedbackToast: React.FC<FeedbackToastProps> = ({
           borderColor: `${accent}55`,
         },
         actionSecondary: {
-          borderColor: 'rgba(255, 255, 255, 0.18)',
+          borderColor: '#DED3BC',
         },
         labelPrimary: {
-          color: '#FFFFFF',
+          color: '#251818',
         },
         labelSecondary: {
-          color: 'rgba(255, 255, 255, 0.8)',
+          color: '#5C4D48',
         },
       }),
     [accent],
@@ -381,13 +381,13 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 20, 26, 0.95)',
+    backgroundColor: 'rgba(252, 249, 242, 0.97)',
     borderRadius: 20,
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    shadowColor: '#000',
+    borderColor: '#DED3BC',
+    shadowColor: '#251818',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.5,
     shadowRadius: 16,
@@ -405,13 +405,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   toastTitle: {
-    color: '#FFFFFF',
+    color: '#251818',
     fontSize: 14,
     fontWeight: '700',
     marginBottom: 4,
   },
   toastMessage: {
-    color: 'rgba(255, 255, 255, 0.85)',
+    color: '#5C4D48',
     fontSize: 13,
     lineHeight: 18,
   },

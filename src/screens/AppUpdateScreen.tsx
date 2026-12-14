@@ -29,12 +29,12 @@ interface AppUpdateScreenProps {
   onRecheck: () => void;
 }
 
-const ACCENT = '#00C676';
-const SURFACE = '#14221D';
-const SURFACE_ELEVATED = '#1A2A24';
-const TEXT_PRIMARY = '#F1F5F4';
-const TEXT_SECONDARY = '#B8C7D1';
-const LABEL_MUTED = '#A9BDB5';
+const ACCENT = '#7F011F';
+const SURFACE = '#F9F3E4';
+const SURFACE_ELEVATED = '#F5EBD0';
+const TEXT_PRIMARY = '#251818';
+const TEXT_SECONDARY = '#5C4D48';
+const LABEL_MUTED = '#5C4D48';
 
 /**
  * Mandatory, non-dismissible App Update screen. It never opens GitHub:
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 1000,
-    backgroundColor: '#0F1A16',
+    backgroundColor: '#FCF9F2',
   },
   content: {
     flexGrow: 1,
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 30,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: TEXT_PRIMARY,
     letterSpacing: -0.6,
     lineHeight: 36,
   },
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: '#DED3BC',
     backgroundColor: SURFACE,
     padding: 20,
     marginBottom: 28,
@@ -270,18 +270,18 @@ const styles = StyleSheet.create({
   version: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: TEXT_PRIMARY,
     letterSpacing: -0.3,
   },
   divider: {
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: '#DED3BC',
     marginBottom: 14,
   },
   notes: {
     fontSize: 13.5,
     lineHeight: 21,
-    color: '#CBD5E1',
+    color: TEXT_SECONDARY,
     marginTop: 8,
   },
   progressBlock: {
@@ -291,9 +291,9 @@ const styles = StyleSheet.create({
   progressTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#172620',
+    backgroundColor: '#ECE2C7',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: '#DED3BC',
     overflow: 'hidden',
   },
   progressFill: {
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   notice: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: '#DED3BC',
     backgroundColor: SURFACE,
     padding: 20,
     alignItems: 'center',
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 13,
-    color: '#EF4444',
+    color: '#BA1A1A',
     textAlign: 'center',
     marginBottom: 16,
   },
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.10)',
+    borderColor: '#DED3BC',
     backgroundColor: SURFACE_ELEVATED,
     flexDirection: 'row',
     alignItems: 'center',
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     width: 144,
     height: 4.5,
     borderRadius: 2.25,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: 'rgba(37, 24, 24, 0.25)',
   },
 });
 

@@ -49,24 +49,7 @@ const safPermissionState: { grantedUri: string | null } = {
 const SAF_PERMISSION_GRANTED_EVENT = 'saf-permission-granted';
 
 const { width } = Dimensions.get('window');
-const CARD_WIDTH = (width - 48) / 2;
-
-const getOverlayIconColors = (
-  isSaved: boolean,
-  primaryColor: string,
-): { backgroundColor: string; borderColor: string } => {
-  if (isSaved) {
-    return {
-      backgroundColor: primaryColor,
-      borderColor: 'rgba(255, 255, 255, 0.4)',
-    };
-  }
-
-  return {
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-  };
-};
+const CARD_WIDTH = (width - 48 - 12) / 2;
 
 interface StatusListScreenProps {
   type: 'whatsapp' | 'business';
@@ -74,6 +57,7 @@ interface StatusListScreenProps {
   activeTab?: 'status' | 'saved';
   reloadSignal?: number;
   onCountChange?: (count: number) => void;
+  onBrowseRecent?: () => void;
 }
 
 const StatusListScreen: React.FC<StatusListScreenProps> = ({
@@ -82,6 +66,7 @@ const StatusListScreen: React.FC<StatusListScreenProps> = ({
   activeTab = 'status',
   reloadSignal,
   onCountChange,
+  onBrowseRecent,
 }) => {
   const { theme } = useTheme();
   const { showMessage } = useFeedback();
@@ -503,12 +488,6 @@ const StatusListScreen: React.FC<StatusListScreenProps> = ({
     return `${formattedHours}:${formattedMinutes} ${ampm}`;
   };
 
-  const formatDuration = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
   const handleStatusPress = useCallback((status: StatusFile, index: number) => {
     setSelectedStatus(status);
     setSelectedIndex(index);
@@ -516,7 +495,7 @@ const StatusListScreen: React.FC<StatusListScreenProps> = ({
 
   const renderItem = useCallback(
     ({ item, index }: { item: StatusFile; index: number }) => (
-      <View style={styles.card}>
+      <View style={[styles.card, {backgroundColor: theme.surfaceContainerLow, borderColor: theme.outlineVariant}]}>
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={() => handleStatusPress(item, index)}
@@ -525,7 +504,7 @@ const StatusListScreen: React.FC<StatusListScreenProps> = ({
           <Image source={{ uri: item.uri }} style={styles.cardImage} />
           {item.type === 'video' && (
             <LinearGradient
-              colors={['#182622', '#0E1513']}
+              colors={['rgba(37, 24, 24, 0.18)', 'rgba(37, 24, 24, 0.45)']}
               style={styles.cardBackdrop}
             >
               <Image source={{ uri: item.uri }} style={styles.cardImage} />
@@ -540,19 +519,12 @@ const StatusListScreen: React.FC<StatusListScreenProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel={`Play video from ${formatTime(item.timestamp)}`}
               >
-                <MaterialIcon name="play" size={20} color="#FFFFFF" />
+                <MaterialIcon name="play" size={24} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
           )}
-          {item.type === 'video' && typeof item.duration === 'number' && (
-            <View style={styles.durationPill}>
-              <Text style={styles.durationText}>
-                {formatDuration(item.duration)}
-              </Text>
-            </View>
-          )}
           <LinearGradient
-            colors={['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.85)']}
+            colors={['rgba(37, 24, 24, 0)', 'rgba(37, 24, 24, 0.45)', 'rgba(37, 24, 24, 0.8)']}
             style={styles.overlayGradient}
             pointerEvents="box-none"
           >
@@ -561,24 +533,18 @@ const StatusListScreen: React.FC<StatusListScreenProps> = ({
                 {formatTime(item.timestamp)}
               </Text>
               <TouchableOpacity
-                style={styles.overlayButton}
+                style={[styles.overlayButton, {backgroundColor: item.isSaved ? theme.brand : theme.surfaceContainer}]}
                 onPress={() => handleSave(item)}
                 disabled={savingId === item.id || item.isSaved}
                 hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
                 accessibilityRole="button"
+                accessibilityLabel={item.isSaved ? 'Saved' : 'Save status'}
               >
-                <View
-                  style={[
-                    styles.overlayIcon,
-                    getOverlayIconColors(item.isSaved ?? false, theme.primary),
-                  ]}
-                >
-                  {item.isSaved ? (
-                    <Icon name="check" size={16} color="#FFFFFF" />
-                  ) : (
-                    <Icon name="download" size={16} color="#FFFFFF" />
-                  )}
-                </View>
+                {item.isSaved ? (
+                  <Icon name="check" size={18} color={theme.onBrand} />
+                ) : (
+                  <Icon name="download" size={18} color={theme.brand} />
+                )}
               </TouchableOpacity>
             </View>
           </LinearGradient>
@@ -667,29 +633,71 @@ const StatusListScreen: React.FC<StatusListScreenProps> = ({
         >
           {activeTab === 'saved' ? (
             <View style={styles.savedEmpty}>
-              <MaterialIcon
-                name="archive"
-                size={64}
-                color="rgba(255, 255, 255, 0.25)"
-              />
-              <Text style={styles.savedEmptyTitle}>
-                {mediaFilter === 'images'
-                  ? 'No images found'
-                  : 'No videos found'}
-              </Text>
-              <Text style={styles.savedEmptySubtitle}>
+              <LinearGradient
+                colors={[theme.primaryContainer, theme.brand]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.savedEmptyBadge}
+              >
+                <View
+                  style={[
+                    styles.savedEmptyBadgeInner,
+                    { backgroundColor: theme.background },
+                  ]}
+                >
+                  <MaterialIcon
+                    name={mediaFilter === 'images' ? 'collections-bookmark' : 'video-library'}
+                    size={30}
+                    color={theme.brand}
+                  />
+                </View>
+              </LinearGradient>
+              <Text style={[styles.savedEmptyTitle, {color: theme.onSurface}]}>
                 {mediaFilter === 'images'
                   ? 'No saved images yet'
                   : 'No saved videos yet'}
               </Text>
+              <Text style={[styles.savedEmptySubtitle, {color: theme.onSurfaceVariant}]}>
+                {mediaFilter === 'images'
+                  ? 'Photos you download from recent WhatsApp statuses will appear here for offline viewing.'
+                  : 'Videos you download from recent WhatsApp statuses will appear here for offline playback.'}
+              </Text>
+              <TouchableOpacity
+                style={[
+                  styles.savedEmptyButton,
+                  {
+                    backgroundColor: theme.primaryContainer,
+                    borderColor: theme.outlineVariant,
+                  },
+                ]}
+                onPress={onBrowseRecent}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  mediaFilter === 'videos'
+                    ? 'Browse video statuses'
+                    : 'Browse recent statuses'
+                }
+              >
+                <MaterialIcon
+                  name={mediaFilter === 'videos' ? 'play-circle-outline' : 'explore'}
+                  size={18}
+                  color={theme.onPrimaryContainer}
+                />
+                <Text style={[styles.savedEmptyButtonText, {color: theme.onPrimaryContainer}]}>
+                  {mediaFilter === 'videos'
+                    ? 'Browse video statuses'
+                    : 'Browse recent statuses'}
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : (
-            <View style={styles.emptyCard}>
-              <View style={styles.emptyIconCircle}>
-                <Icon name="plus" size={20} color="#10B981" />
+            <View style={[styles.emptyCard, {borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainerLow}]}>
+              <View style={[styles.emptyIconCircle, {backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant}]}>
+                <Icon name="plus" size={20} color={theme.brand} />
               </View>
-              <Text style={styles.emptyCardText}>View in WhatsApp</Text>
-              <Text style={styles.emptyCardSubtext}>
+              <Text style={[styles.emptyCardText, {color: theme.onSurfaceVariant}]}>View in WhatsApp</Text>
+              <Text style={[styles.emptyCardSubtext, {color: theme.onSurfaceVariant}]}>
                 Open WhatsApp to fetch newer status updates
               </Text>
             </View>
@@ -707,9 +715,10 @@ const StatusListScreen: React.FC<StatusListScreenProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {mediaFilter === 'videos' && activeTab === 'status' && (
+      {activeTab === 'status' && (
         <View style={styles.recentHeader}>
-          <Text style={styles.recentHeaderText}>RECENT STATUSES</Text>
+          <Text style={[styles.recentHeaderText, {color: theme.onSurfaceVariant}]}>Recent statuses</Text>
+          <Text style={[styles.recentHeaderCount, {color: theme.brand}]}>{filteredStatuses.length} {mediaFilter === 'videos' ? (filteredStatuses.length === 1 ? 'video' : 'videos') : (filteredStatuses.length === 1 ? 'image' : 'images')}</Text>
         </View>
       )}
       <FlatList
@@ -727,8 +736,8 @@ const StatusListScreen: React.FC<StatusListScreenProps> = ({
         initialNumToRender={4}
         windowSize={3}
         getItemLayout={(data, index) => ({
-          length: CARD_WIDTH * 1.78 + 14,
-          offset: (CARD_WIDTH * 1.78 + 14) * Math.floor(index / 2),
+          length: CARD_WIDTH * 4 / 3 + 12,
+          offset: (CARD_WIDTH * 4 / 3 + 12) * Math.floor(index / 2),
           index,
         })}
         refreshControl={
@@ -764,7 +773,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    padding: 16,
+    paddingHorizontal: 24,
+    paddingTop: 16,
     paddingBottom: 20,
   },
   row: {
@@ -772,13 +782,12 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 16,
-    marginBottom: 14,
+    marginBottom: 12,
     overflow: 'hidden',
     width: CARD_WIDTH,
-    height: CARD_WIDTH * 1.78,
+    height: CARD_WIDTH * 4 / 3,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    backgroundColor: '#162420',
+    borderColor: '#DED3BC',
     position: 'relative',
   },
   cardPressable: {
@@ -791,7 +800,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     width: CARD_WIDTH,
-    height: CARD_WIDTH * 1.78,
+    height: CARD_WIDTH * 4 / 3,
     resizeMode: 'cover',
   },
   cardBackdrop: {
@@ -830,34 +839,61 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   overlayButton: {
-    paddingVertical: 0,
-  },
-  overlayIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
-    borderWidth: 1,
+    justifyContent: 'center',
   },
   savedEmpty: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 24,
+    gap: 24,
+  },
+  savedEmptyBadge: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  savedEmptyBadgeInner: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  savedEmptyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+  },
+  savedEmptyButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.1,
   },
   savedEmptyTitle: {
-    fontSize: 19,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '800',
+    letterSpacing: 0,
     textAlign: 'center',
-    marginTop: 24,
   },
   savedEmptySubtitle: {
-    fontSize: 15,
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: '400',
-    color: 'rgba(255, 255, 255, 0.8)',
     textAlign: 'center',
-    marginTop: 8,
+    maxWidth: 320,
   },
   emptyContainer: {
     flex: 1,
@@ -867,11 +903,11 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     width: CARD_WIDTH,
-    height: CARD_WIDTH * 1.78,
+    height: CARD_WIDTH * 4 / 3,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    backgroundColor: 'rgba(22, 36, 32, 0.3)',
+    borderColor: '#DED3BC',
+    backgroundColor: '#F9F3E4',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
@@ -880,7 +916,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#162420',
+    backgroundColor: '#F5EBD0',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     justifyContent: 'center',
@@ -891,56 +927,43 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: 'center',
     fontWeight: '500',
-    color: '#B7CDC4',
     marginTop: 10,
   },
   emptyCardSubtext: {
     fontSize: 10,
     textAlign: 'center',
     fontWeight: '400',
-    color: '#9AADA5',
     marginTop: 4,
   },
   loadingIcon: {
     opacity: 0.6,
   },
   playButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(37, 24, 24, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  durationPill: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  durationText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.95)',
-  },
   recentHeader: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 8,
   },
   recentHeaderText: {
     fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 1,
-    color: '#B7CDC4',
+    fontWeight: '700',
+    letterSpacing: 0.2,
     textTransform: 'uppercase',
+  },
+  recentHeaderCount: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });
 
@@ -950,6 +973,7 @@ export default React.memo(StatusListScreen, (prevProps, nextProps) => {
     prevProps.activeTab === nextProps.activeTab &&
     prevProps.type === nextProps.type &&
     prevProps.reloadSignal === nextProps.reloadSignal &&
-    prevProps.onCountChange === nextProps.onCountChange
+    prevProps.onCountChange === nextProps.onCountChange &&
+    prevProps.onBrowseRecent === nextProps.onBrowseRecent
   );
 });
