@@ -26,33 +26,33 @@ interface DeveloperCreditScreenProps {
 
 const links = [
   {
-    label: 'Official Website',
-    value: 'videshkarmakar.carrd.co',
-    url: 'https://videshkarmakar.carrd.co',
+    label: 'Website',
+    value: 'videshkarmakarlive.vercel.app',
+    url: 'https://videshkarmakarlive.vercel.app/',
     icon: 'web',
   },
   {
     label: 'Spotify',
-    value: 'Videsh Karmakar — Artist Profile',
-    url: 'https://open.spotify.com/search/Videsh%20Karmakar',
+    value: 'Videsh Karmakar',
+    url: 'https://open.spotify.com/artist/2eJEzi0mzJB60zVJf0OjWP',
     icon: 'spotify',
   },
   {
     label: 'Instagram',
     value: '@code.red_videsh',
-    url: 'https://instagram.com/code.red_videsh',
+    url: 'https://www.instagram.com/code.red_videsh/',
     icon: 'instagram',
   },
   {
     label: 'YouTube',
     value: '@videshkarmakar2000',
-    url: 'https://youtube.com/@videshkarmakar2000',
+    url: 'https://www.youtube.com/@videshkarmakar2000',
     icon: 'youtube',
   },
   {
     label: 'Facebook',
     value: 'gfx.videsh',
-    url: 'https://facebook.com/gfx.videsh',
+    url: 'https://www.facebook.com/gfx.videsh',
     icon: 'facebook',
   },
 ];

@@ -33,6 +33,7 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
 import { FeedbackProvider } from './src/context/FeedbackContext';
 import AppUpdateProvider from './src/context/AppUpdateContext';
+import { DeveloperCreditProvider } from './src/context/DeveloperCreditContext';
 
 type TabType = 'status' | 'saved' | 'settings';
 type MediaType = 'images' | 'videos';
@@ -53,7 +54,9 @@ function App() {
         <LanguageProvider>
           <FeedbackProvider>
             <AppUpdateProvider>
-              <AppContent />
+              <DeveloperCreditProvider>
+                <AppContent />
+              </DeveloperCreditProvider>
             </AppUpdateProvider>
           </FeedbackProvider>
         </LanguageProvider>

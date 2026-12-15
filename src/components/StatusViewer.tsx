@@ -35,6 +35,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import type { StatusFile } from '../types';
 import { useFeedback, FeedbackProvider } from '../context/FeedbackContext';
+import { setForegroundMediaPlaying } from '../utils/foregroundMedia';
 
 const MIME_MAP: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -257,6 +258,13 @@ const StatusViewerContent: React.FC<StatusViewerContentProps> = ({
       StatusBar.setHidden(false, 'fade');
     };
   }, [visible]);
+
+  // The full-screen viewer is a media moment: keep the optional developer
+  // popup from interrupting whatever the user is watching.
+  useEffect(() => {
+    setForegroundMediaPlaying(true);
+    return () => setForegroundMediaPlaying(false);
+  }, []);
 
   useEffect(() => {
     if (!visible || statuses.length === 0) {

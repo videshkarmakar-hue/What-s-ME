@@ -60,6 +60,8 @@ export interface AppUpdateContextValue {
   setAutoInstall: (enabled: boolean) => void;
   /** Seconds left for the active download, when it can be estimated. */
   etaSeconds: number | null;
+  /** True while the mandatory update modal is on screen. */
+  isUpdateGateVisible: boolean;
   /** User-initiated check, e.g. from the "App Update" settings section. */
   checkNow: () => void;
 }
@@ -425,6 +427,7 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
       autoInstall,
       setAutoInstall: handleAutoInstallChange,
       etaSeconds,
+      isUpdateGateVisible: release !== null,
       checkNow,
     }),
     [
@@ -437,6 +440,7 @@ export const AppUpdateProvider: React.FC<PropsWithChildren> = ({
       autoInstall,
       handleAutoInstallChange,
       etaSeconds,
+      release,
       checkNow,
     ],
   );
